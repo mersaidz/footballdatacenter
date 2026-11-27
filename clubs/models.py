@@ -21,6 +21,8 @@ class Club(TimeStampedModel):
     slug = models.SlugField(max_length=60, unique=True)
     country = models.CharField(max_length=80, blank=True)
     timezone = models.CharField(max_length=64, default='UTC')
+    # Club crest for the app and printed reports, as a data: URL (PNG/JPEG, ≤ 400 KB) — no media server needed.
+    logo = models.TextField(blank=True, default='')
 
     class Meta:
         ordering = ['name']

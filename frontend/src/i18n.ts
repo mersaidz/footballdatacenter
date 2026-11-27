@@ -5,6 +5,12 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    match_report: 'Отчёт по матчу',
+    club_logo: 'Логотип клуба',
+    club_logo_hint: 'PNG или JPEG до 400 КБ. Появится в меню и в отчётах.',
+    upload: 'Загрузить',
+    remove: 'Убрать',
+    logo_too_big: 'Файл больше 400 КБ',
     r_acwr_accdec_high: 'Рывков и торможений в {v} раза больше привычного',
     r_acwr_accdec_rising: 'Рывков и торможений быстро становится больше',
     col_acwr_acc: 'ACWR ускор./торм.',
@@ -210,6 +216,12 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    match_report: 'Match report',
+    club_logo: 'Club crest',
+    club_logo_hint: 'PNG or JPEG up to 400 KB. Shown in the menu and on reports.',
+    upload: 'Upload',
+    remove: 'Remove',
+    logo_too_big: 'File is over 400 KB',
     r_acwr_accdec_high: 'Accelerations and decelerations {v}× his usual',
     r_acwr_accdec_rising: 'Accelerations and decelerations rising fast',
     col_acwr_acc: 'ACWR acc/dec',
@@ -409,6 +421,12 @@ const D = {
     installed: 'installed', choose_metrics: 'Pick up to 12 metrics', role: 'Role', club: 'Club', cancel: 'Cancel',
   },
   kk: {
+    match_report: 'Матч бойынша есеп',
+    club_logo: 'Клуб логотипі',
+    club_logo_hint: 'PNG немесе JPEG, 400 КБ-қа дейін. Мәзірде және есептерде көрінеді.',
+    upload: 'Жүктеу',
+    remove: 'Алып тастау',
+    logo_too_big: 'Файл 400 КБ-тан үлкен',
     r_acwr_accdec_high: 'Жылдамдату мен тежеу әдеттегіден {v} есе көп',
     r_acwr_accdec_rising: 'Жылдамдату мен тежеу тез көбейіп келеді',
     col_acwr_acc: 'ACWR жылд./теж.',

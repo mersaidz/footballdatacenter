@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 18:55+0000\n"
+"POT-Creation-Date: 2026-11-27 19:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Your role in this club does not grant access to this data."
 msgstr "Клубтағы рөліңіз бұл деректерге қол жеткізуге рұқсат бермейді."
 
-#: api/serializers.py:134
+#: api/serializers.py:135
 msgid "Return date is before start date."
 msgstr "Оралу күні басталу күнінен ерте."
 
@@ -93,95 +93,103 @@ msgstr "ЖЖЖЖ-АА-КК пішімін қолданыңыз."
 msgid "The club has no own team yet: run a sync first."
 msgstr "Клубтың өз командасы әлі жоқ: алдымен синхрондауды іске қосыңыз."
 
-#: clubs/models.py:75
+#: api/views_app.py:191 api/views_app.py:195 api/views_app.py:204
+msgid "Upload a PNG or JPEG image."
+msgstr "PNG немесе JPEG суретін жүктеңіз."
+
+#: api/views_app.py:197
+msgid "The image is too large (400 KB at most)."
+msgstr "Сурет тым үлкен (400 КБ-тан аспауы керек)."
+
+#: clubs/models.py:77
 msgid "Cross-club reference is not allowed."
 msgstr "Басқа клубтың деректеріне сілтеме жасауға болмайды."
 
-#: clubs/models.py:85
+#: clubs/models.py:87
 msgid "Male"
 msgstr "Ерлер"
 
-#: clubs/models.py:86
+#: clubs/models.py:88
 msgid "Female"
 msgstr "Әйелдер"
 
-#: clubs/models.py:104
+#: clubs/models.py:106
 msgid "Left"
 msgstr "Сол"
 
-#: clubs/models.py:105
+#: clubs/models.py:107
 msgid "Right"
 msgstr "Оң"
 
-#: clubs/models.py:106
+#: clubs/models.py:108
 msgid "Both"
 msgstr "Екеуі де"
 
-#: clubs/models.py:109
+#: clubs/models.py:111
 msgid "Goalkeeper"
 msgstr "Қақпашы"
 
-#: clubs/models.py:110
+#: clubs/models.py:112
 msgid "Centre-back"
 msgstr "Орталық қорғаушы"
 
-#: clubs/models.py:111
+#: clubs/models.py:113
 msgid "Full-back / Wing-back"
 msgstr "Қапталдағы қорғаушы"
 
-#: clubs/models.py:112
+#: clubs/models.py:114
 msgid "Defensive midfielder"
 msgstr "Тірек жартылай қорғаушы"
 
-#: clubs/models.py:113
+#: clubs/models.py:115
 msgid "Central midfielder"
 msgstr "Орталық жартылай қорғаушы"
 
-#: clubs/models.py:114
+#: clubs/models.py:116
 msgid "Attacking midfielder"
 msgstr "Шабуылшы жартылай қорғаушы"
 
-#: clubs/models.py:115
+#: clubs/models.py:117
 msgid "Winger"
 msgstr "Қанат ойыншысы"
 
-#: clubs/models.py:116
+#: clubs/models.py:118
 msgid "Centre-forward"
 msgstr "Орталық шабуылшы"
 
-#: clubs/models.py:147
+#: clubs/models.py:149
 msgid "Club admin"
 msgstr "Клуб әкімшісі"
 
-#: clubs/models.py:148
+#: clubs/models.py:150
 msgid "Sporting director"
 msgstr "Спорт директоры"
 
-#: clubs/models.py:149
+#: clubs/models.py:151
 msgid "Head coach"
 msgstr "Бас бапкер"
 
-#: clubs/models.py:150
+#: clubs/models.py:152
 msgid "Assistant coach"
 msgstr "Бапкер көмекшісі"
 
-#: clubs/models.py:151
+#: clubs/models.py:153
 msgid "Performance / data analyst"
 msgstr "Талдаушы"
 
-#: clubs/models.py:152
+#: clubs/models.py:154
 msgid "Sports scientist / S&C"
 msgstr "Спорт ғалымы / S&C"
 
-#: clubs/models.py:153
+#: clubs/models.py:155
 msgid "Physiotherapist"
 msgstr "Физиотерапевт"
 
-#: clubs/models.py:154
+#: clubs/models.py:156
 msgid "Club doctor"
 msgstr "Клуб дәрігері"
 
-#: clubs/models.py:155
+#: clubs/models.py:157
 msgid "Scout"
 msgstr "Скаут"
 
@@ -558,7 +566,6 @@ msgid "PlayerLoad & accelerometry"
 msgstr "PlayerLoad және акселерометрия"
 
 #: metrics/models.py:37
-#| msgid "Goalkeeper"
 msgid "Goalkeeping"
 msgstr "Қақпашы әрекеттері"
 

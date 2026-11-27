@@ -25,7 +25,7 @@ def url(club, path):
 def test_my_clubs(make_member, club):
     _, c = make_member(club, 'head_coach')
     resp = c.get('/api/clubs/')
-    assert resp.data == [{'club_id': club.pk, 'club_name': club.name, 'club_slug': club.slug, 'role': 'head_coach'}]
+    assert resp.data == [{'club_id': club.pk, 'club_name': club.name, 'club_slug': club.slug, 'role': 'head_coach', 'club_logo': ''}]
 
 
 def test_non_member_gets_404_not_403(make_member, club, other_club, ingested):

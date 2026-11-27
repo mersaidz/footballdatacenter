@@ -1,0 +1,360 @@
+"""
+Match report, physical part first (GPS is in the cloud an hour after the final whistle) and a
+football part that fills in when IMPECT / Wyscout deliver, usually the next day: the same report,
+downloaded again, then has both.
+
+  Page 1: the team against its usual match, every player against his own usual match (per 90).
+  Page 2: first half against second half, per player, and the football part (or when it will come).
+"""
+from __future__ import annotations
+
+import base64
+import io
+from collections import defaultdict
+from statistics import mean
+
+from django.utils import timezone
+
+from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSession
+from football.services import performance as perf
+
+from .daily import ACCENT, INK, LINE, MUTED, _fonts
+from .texts import Words
+
+M = {
+    'ru': {
+        'title': 'Отчёт по матчу', 'team': 'Команда', 'vs_usual': 'к обычному матчу', 'no_ref': 'нет прошлых матчей для сравнения',
+        'k_dist': 'Дистанция на игрока', 'k_hsr': 'HSR на игрока', 'k_spr': 'Спринт на игрока', 'k_accdec': 'Рывки и торможения',
+        'k_top': 'Макс. скорость', 'k_full': 'по {n} игрокам, сыгравшим весь матч',
+        'players': 'Игроки', 'players_hint': '% — к его собственному обычному матчу в пересчёте на 90 минут. Зелёный: 95% и выше, жёлтый: 85–95%, красный: ниже 85%.',
+        'c_no': '№', 'c_player': 'Игрок', 'c_pos': 'Поз.', 'c_min': 'Мин', 'c_dist': 'Дист., м', 'c_hsr': 'HSR, м', 'c_spr': 'Спринт, м',
+        'c_ad': 'Уск.+торм.', 'c_vmax': 'Vmax, км/ч', 'c_pl': 'PlayerLoad',
+        'halves': 'Первый и второй тайм', 'halves_hint': 'Метры в минуту и HSR в минуту. Падение больше 10% во втором тайме — повод посмотреть на готовность игрока.',
+        'c_h1': '1-й тайм, м/мин', 'c_h2': '2-й тайм, м/мин', 'c_drop': 'Разница', 'c_hs1': 'HSR 1-й, м/мин', 'c_hs2': 'HSR 2-й, м/мин',
+        'team_drop': 'Команда во втором тайме: {d} м/мин ({p}), HSR {h}.',
+        'no_halves': 'В этой сессии нет разметки таймов в OpenField.',
+        'football': 'С мячом (IMPECT / Wyscout)',
+        'football_wait': 'Событийные данные (удары, xG, передачи, отборы) обычно приходят на следующий день после матча. Скачайте этот отчёт снова завтра, и в нём появится эта часть.',
+        'keepers': 'Вратари', 'gk_note': 'У вратарей сравниваем PlayerLoad, а не дистанцию.',
+        'sub': 'вышел на замену', 'short': 'меньше 30 мин: без сравнения',
+        'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} км/ч',
+    },
+    'en': {
+        'title': 'Match report', 'team': 'Team', 'vs_usual': 'vs usual match', 'no_ref': 'no previous matches to compare',
+        'k_dist': 'Distance per player', 'k_hsr': 'HSR per player', 'k_spr': 'Sprint per player', 'k_accdec': 'Accelerations and decelerations',
+        'k_top': 'Top speed', 'k_full': 'over {n} players who played the whole match',
+        'players': 'Players', 'players_hint': "% of the player's own usual match, per 90 minutes. Green: 95% and above, amber: 85–95%, red: below 85%.",
+        'c_no': '#', 'c_player': 'Player', 'c_pos': 'Pos', 'c_min': 'Min', 'c_dist': 'Dist, m', 'c_hsr': 'HSR, m', 'c_spr': 'Sprint, m',
+        'c_ad': 'Acc+dec', 'c_vmax': 'Vmax, km/h', 'c_pl': 'PlayerLoad',
+        'halves': 'First and second half', 'halves_hint': "Metres per minute and HSR per minute. A drop over 10% after the break is worth a look at the player's fitness.",
+        'c_h1': '1st half, m/min', 'c_h2': '2nd half, m/min', 'c_drop': 'Change', 'c_hs1': 'HSR 1st, m/min', 'c_hs2': 'HSR 2nd, m/min',
+        'team_drop': 'Team after the break: {d} m/min ({p}), HSR {h}.',
+        'no_halves': 'This session has no halves marked in OpenField.',
+        'football': 'On the ball (IMPECT / Wyscout)',
+        'football_wait': 'Event data (shots, xG, passes, duels) usually arrives the day after the match. Download this report again tomorrow and this part will be filled in.',
+        'keepers': 'Goalkeepers', 'gk_note': 'For keepers we compare PlayerLoad, not distance.',
+        'sub': 'came on', 'short': 'under 30 min: not compared',
+        'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} km/h',
+    },
+    'kk': {
+        'title': 'Матч бойынша есеп', 'team': 'Команда', 'vs_usual': 'әдеттегі матчқа', 'no_ref': 'салыстыруға алдыңғы матчтар жоқ',
+        'k_dist': 'Ойыншыға қашықтық', 'k_hsr': 'Ойыншыға HSR', 'k_spr': 'Ойыншыға спринт', 'k_accdec': 'Жылдамдату мен тежеу',
+        'k_top': 'Макс. жылдамдық', 'k_full': 'бүкіл матчты ойнаған {n} ойыншы бойынша',
+        'players': 'Ойыншылар', 'players_hint': '% — ойыншының өз әдеттегі матчына, 90 минутқа шаққанда. Жасыл: 95% және жоғары, сары: 85–95%, қызыл: 85%-дан төмен.',
+        'c_no': '№', 'c_player': 'Ойыншы', 'c_pos': 'Поз.', 'c_min': 'Мин', 'c_dist': 'Қаш., м', 'c_hsr': 'HSR, м', 'c_spr': 'Спринт, м',
+        'c_ad': 'Жылд.+теж.', 'c_vmax': 'Vmax, км/сағ', 'c_pl': 'PlayerLoad',
+        'halves': 'Бірінші және екінші тайм', 'halves_hint': 'Минутына метр және минутына HSR. Екінші таймда 10%-дан астам төмендеу — ойыншының дайындығына назар аудару себебі.',
+        'c_h1': '1-тайм, м/мин', 'c_h2': '2-тайм, м/мин', 'c_drop': 'Айырма', 'c_hs1': 'HSR 1-тайм, м/мин', 'c_hs2': 'HSR 2-тайм, м/мин',
+        'team_drop': 'Команда екінші таймда: {d} м/мин ({p}), HSR {h}.',
+        'no_halves': 'Бұл сессияда OpenField-те таймдар белгіленбеген.',
+        'football': 'Доппен (IMPECT / Wyscout)',
+        'football_wait': 'Оқиға деректері (соққылар, xG, пастар, жекпе-жектер) әдетте матчтан кейінгі күні келеді. Есепті ертең қайта жүктеңіз, бұл бөлім толтырылады.',
+        'keepers': 'Қақпашылар', 'gk_note': 'Қақпашыларда қашықтық емес, PlayerLoad салыстырылады.',
+        'sub': 'ауыстырудан шықты', 'short': '30 мин-тан аз: салыстырусыз',
+        'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} км/сағ',
+    },
+}
+GOOD, OK_, LOW = '#1D7F47', '#9A6700', '#C93538'
+POS_ORDER = {'GK': 9, 'CB': 1, 'FB': 2, 'DM': 3, 'CM': 3, 'AM': 4, 'W': 5, 'CF': 6}
+
+
+class _W(Words):
+    def __init__(self, lang):
+        super().__init__(lang)
+        self.m = M[self.lang]
+
+    def __call__(self, key, **kw):
+        if key in self.m:
+            s = self.m[key]
+            return s.format(**kw) if kw else s
+        return super().__call__(key, **kw)
+
+
+def pct_color(p):
+    if p is None:
+        return MUTED
+    return GOOD if p >= 95 else OK_ if p >= 85 else LOW
+
+
+def _vals(pl) -> dict:
+    f = lambda v: float(v or 0)                                # noqa: E731
+    return {'dist': f(pl.total_distance_m), 'hsr': f(pl.hsr_distance_m), 'spr': f(pl.sprint_distance_m),
+            'ad': f(pl.accelerations) + f(pl.decelerations), 'pl': f(pl.player_load)}
+
+
+def build(team, session: TrainingSession, lang: str) -> dict:
+    w = _W(lang)
+    loads = list(PlayerLoad.objects.filter(training_session=session).select_related('player'))
+    gk = perf.goalkeepers(team)
+    # each player's usual match per 90, from earlier matches he played 45'+
+    earlier = PlayerLoad.objects.filter(training_session__team=team, training_session__session_type='match',
+                                        training_session__start__lt=session.start, duration_min__gte=perf.MATCH_REF_MIN)
+    usual = defaultdict(lambda: defaultdict(list))
+    team_hist = defaultdict(lambda: defaultdict(list))         # session → metric → values of full-match outfielders
+    for pl in earlier.select_related('training_session'):
+        mins = float(pl.duration_min)
+        for k, v in _vals(pl).items():
+            usual[pl.player_id][k].append(v / mins * 90)
+        if mins >= 85 and pl.player_id not in gk:
+            for k, v in _vals(pl).items():
+                team_hist[pl.training_session_id][k].append(v)
+    ref = {pid: {k: mean(vs) for k, vs in d.items()} for pid, d in usual.items()}
+    team_ref = {k: mean(mean(d[k]) for d in team_hist.values()) for k in ('dist', 'hsr', 'spr', 'ad')} if team_hist else None
+
+    rows, keepers = [], []
+    for pl in loads:
+        p, mins = pl.player, float(pl.duration_min or 0)
+        v = _vals(pl)
+        r = ref.get(p.pk)
+        comparable = mins >= 30 and r
+        pct = {k: round(v[k] / mins * 90 / r[k] * 100) if comparable and r.get(k) else None for k in v}
+        row = {'n': p.shirt_number, 'name': p.display_name, 'pos': p.primary_position or '', 'min': round(mins), 'v': v, 'pct': pct,
+               'vmax': None if pl.quality_flags else (float(pl.max_speed_kmh) if pl.max_speed_kmh else None),
+               'note': '' if comparable else w('short') if mins < 30 else w('no_ref'), 'gk': p.pk in gk, 'player_id': p.pk}
+        (keepers if row['gk'] else rows).append(row)
+    rows.sort(key=lambda r: (r['min'] < 60, POS_ORDER.get(r['pos'], 7), r['n'] or 99))
+
+    full = [r for r in rows if r['min'] >= 85]
+    team = {}
+    for k in ('dist', 'hsr', 'spr', 'ad'):
+        now = mean(r['v'][k] for r in full) if full else None
+        team[k] = {'value': now, 'pct': round(now / team_ref[k] * 100) if now and team_ref and team_ref.get(k) else None}
+    fastest = max((r for r in rows + keepers if r['vmax']), key=lambda r: r['vmax'], default=None)
+
+    # halves
+    periods = {p.role: p for p in ActivityPeriod.objects.filter(training_session=session, role__in=('first_half', 'second_half'))}
+    halves = []
+    if len(periods) == 2:
+        by = defaultdict(dict)
+        for x in PeriodLoad.objects.filter(period__in=periods.values()).select_related('player', 'period'):
+            by[x.player_id][x.period.role] = x
+        for pid, h in by.items():
+            a, b = h.get('first_half'), h.get('second_half')
+            if not (a and b and float(a.duration_min or 0) >= 30 and float(b.duration_min or 0) >= 30) or pid in gk:
+                continue
+            m1, m2 = float(a.total_distance_m or 0) / float(a.duration_min), float(b.total_distance_m or 0) / float(b.duration_min)
+            s1, s2 = float(a.hsr_distance_m or 0) / float(a.duration_min), float(b.hsr_distance_m or 0) / float(b.duration_min)
+            halves.append({'n': a.player.shirt_number, 'name': a.player.display_name, 'm1': m1, 'm2': m2, 's1': s1, 's2': s2,
+                           'drop': round((m2 / m1 - 1) * 100) if m1 else None, 'hdrop': round((s2 / s1 - 1) * 100) if s1 else None})
+        halves.sort(key=lambda h: h['drop'] if h['drop'] is not None else 0)
+    team_halves = None
+    if halves:
+        m1, m2 = mean(h['m1'] for h in halves), mean(h['m2'] for h in halves)
+        s1, s2 = mean(h['s1'] for h in halves), mean(h['s2'] for h in halves)
+        team_halves = {'m2': m2, 'pct': round((m2 / m1 - 1) * 100) if m1 else 0, 'hpct': round((s2 / s1 - 1) * 100) if s1 else 0}
+
+    return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session,
+            'date': session.start.date(), 'team_kpi': team, 'team_ref': bool(team_ref), 'full_n': len(full), 'fastest': fastest,
+            'rows': rows, 'keepers': keepers, 'halves': halves, 'team_halves': team_halves,
+            'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
+
+
+def _signed(w, p):
+    return '—' if p is None else f"{'+' if p > 0 else ''}{p}%"
+
+
+def pdf(data: dict) -> bytes:
+    from reportlab.graphics.charts.barcharts import VerticalBarChart
+    from reportlab.graphics.shapes import Drawing, String
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    _fonts()
+    w, C = data['w'], colors.HexColor
+    base = ParagraphStyle('b', fontName='FDC', fontSize=8.5, leading=10.5, textColor=C(INK))
+    small = ParagraphStyle('s', parent=base, fontSize=7.5, leading=9.5, textColor=C(MUTED))
+    bold = ParagraphStyle('bb', parent=base, fontName='FDC-B')
+    right = ParagraphStyle('r', parent=base, alignment=2)
+    h1 = ParagraphStyle('h1', parent=base, fontName='FDC-B', fontSize=18, leading=21)
+    h2 = ParagraphStyle('h2', parent=base, fontName='FDC-B', fontSize=11, leading=14)
+    big = ParagraphStyle('big', parent=base, fontName='FDC-B', fontSize=17, leading=20)
+    page_w, page_h = A4
+    margin = 13 * mm
+    width = page_w - 2 * margin
+    s = data['session']
+    story = []
+
+    # header: crest, club, match
+    logo = None
+    if data['logo']:
+        try:
+            raw = base64.b64decode(data['logo'].split(',', 1)[1])
+            logo = Image(io.BytesIO(raw), width=16 * mm, height=16 * mm, kind='proportional')
+        except Exception:
+            logo = None
+    title = [Paragraph(w('title'), small), Paragraph(s.name or '', h1),
+             Paragraph(f"{w.weekday(data['date'])}, {data['date'].strftime('%d.%m.%Y')}.  {w('source')}", small)]
+    head = Table([[logo or '', title, Paragraph(data['club'], ParagraphStyle('club', parent=bold, alignment=2))]],
+                 colWidths=[19 * mm if logo else 0.1, width - (19 * mm if logo else 0) - 50 * mm, 50 * mm])
+    head.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('LEFTPADDING', (0, 0), (-1, -1), 0),
+                              ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+    story += [head, Spacer(1, 10)]
+
+    # team tiles
+    tk = data['team_kpi']
+    def tile(label, value, pct):
+        sub = f"<font color='{pct_color(pct)}'>{_signed(w, None if pct is None else pct - 100)}</font> {w('vs_usual')}" if pct else w('no_ref')
+        return [Paragraph(label, small), Paragraph(value, big), Paragraph(sub, small)]
+    fastest = data['fastest']
+    tiles = [tile(w('k_dist'), f"{w.num(tk['dist']['value'])} м" if tk['dist']['value'] else '—', tk['dist']['pct']),
+             tile(w('k_hsr'), f"{w.num(tk['hsr']['value'])} м" if tk['hsr']['value'] else '—', tk['hsr']['pct']),
+             tile(w('k_spr'), f"{w.num(tk['spr']['value'])} м" if tk['spr']['value'] else '—', tk['spr']['pct']),
+             tile(w('k_accdec'), w.num(tk['ad']['value']) if tk['ad']['value'] else '—', tk['ad']['pct']),
+             [Paragraph(w('k_top'), small), Paragraph(w.num(fastest['vmax'], 1) if fastest else '—', big),
+              Paragraph(fastest['name'] if fastest else '', small)]]
+    kt = Table([tiles], colWidths=[width / 5] * 5)
+    kt.setStyle(TableStyle([('BOX', (i, 0), (i, 0), 0.6, C(LINE)) for i in range(5)] +
+                           [('VALIGN', (0, 0), (-1, -1), 'TOP'), ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+                            ('BACKGROUND', (0, 0), (-1, -1), C('#F6F7F9'))]))
+    story += [Paragraph(w('team'), h2), Spacer(1, 4), kt, Spacer(1, 3),
+              Paragraph(w('k_full', n=data['full_n']), small), Spacer(1, 10)]
+
+    # players
+    def cell(v, pct, digits=0):
+        txt = w.num(v, digits)
+        if pct is not None:
+            txt += f"<br/><font color='{pct_color(pct)}' size='7'>{pct}%</font>"
+        return Paragraph(txt, right)
+    header = [w('c_no'), w('c_player'), w('c_pos'), w('c_min'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_vmax'), w('c_pl')]
+    body = [[Paragraph(h, ParagraphStyle('th', parent=small, fontName='FDC-B', alignment=0 if i in (1, 2) else 2)) for i, h in enumerate(header)]]
+    styles = []
+    all_rows = data['rows'] + data['keepers']
+    for i, r in enumerate(all_rows, start=1):
+        name = r['name'] + (f"<br/><font color='{MUTED}' size='7'>{r['note']}</font>" if r['note'] else '')
+        body.append([Paragraph(str(r['n'] or ''), small), Paragraph(name, bold), Paragraph(r['pos'] or ('GK' if r['gk'] else ''), small),
+                     Paragraph(f"{r['min']}′", right), cell(r['v']['dist'], None if r['gk'] else r['pct']['dist']),
+                     cell(r['v']['hsr'], None if r['gk'] else r['pct']['hsr']), cell(r['v']['spr'], None if r['gk'] else r['pct']['spr']),
+                     cell(r['v']['ad'], r['pct']['ad']), Paragraph(w.num(r['vmax'], 1), right), cell(r['v']['pl'], r['pct']['pl'])])
+        if i % 2 == 0:
+            styles.append(('BACKGROUND', (0, i), (-1, i), C('#F6F7F9')))
+        if r['gk'] and (i == 1 or not all_rows[i - 2]['gk']):
+            styles.append(('LINEABOVE', (0, i), (-1, i), 0.8, C(INK)))
+    cw = [0.05, 0.22, 0.06, 0.07, 0.1, 0.09, 0.1, 0.1, 0.1, 0.11]
+    table = Table(body, colWidths=[width * x for x in cw], repeatRows=1)
+    table.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -1), 0.3, C(LINE)),
+                               ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 3),
+                               ('BOTTOMPADDING', (0, 0), (-1, -1), 3), ('LEFTPADDING', (0, 0), (-1, -1), 3),
+                               ('RIGHTPADDING', (0, 0), (-1, -1), 3)] + styles))
+    story += [Paragraph(w('players'), h2), Spacer(1, 2), Paragraph(w('players_hint'), small), Spacer(1, 4), table]
+    if data['keepers']:
+        story += [Spacer(1, 3), Paragraph(w('gk_note'), small)]
+
+    # halves
+    story += [PageBreak(), Paragraph(w('halves'), h2), Spacer(1, 2), Paragraph(w('halves_hint'), small), Spacer(1, 6)]
+    if data['halves']:
+        hv = data['halves']
+        d = Drawing(width, 150)
+        ch = VerticalBarChart()
+        ch.x, ch.y, ch.width, ch.height = 30, 38, width - 40, 100
+        ch.data = [[round(h['m1'], 1) for h in hv], [round(h['m2'], 1) for h in hv]]
+        ch.categoryAxis.categoryNames = [str(h['n'] or '') for h in hv]
+        ch.categoryAxis.labels.fontName = 'FDC'
+        ch.categoryAxis.labels.fontSize = 7
+        ch.valueAxis.labels.fontName = 'FDC'
+        ch.valueAxis.labels.fontSize = 7
+        ch.valueAxis.valueMin = 0
+        ch.bars[0].fillColor = C('#9AA3AF')
+        ch.bars[1].fillColor = C(ACCENT)
+        ch.bars.strokeColor = None
+        ch.barSpacing, ch.groupSpacing = 1, 6
+        d.add(ch)
+        d.add(String(30, 8, f"■ {w('c_h1')}", fontName='FDC', fontSize=7, fillColor=C('#6B7482')))
+        d.add(String(130, 8, f"■ {w('c_h2')}", fontName='FDC', fontSize=7, fillColor=C(ACCENT)))
+        th = data['team_halves']
+        story += [d, Spacer(1, 4), Paragraph(w('team_drop', d=w.num(th['m2'], 1), p=_signed(w, th['pct']), h=_signed(w, th['hpct'])), base),
+                  Spacer(1, 6)]
+        hb = [[Paragraph(x, ParagraphStyle('th2', parent=small, fontName='FDC-B', alignment=0 if j < 2 else 2))
+               for j, x in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_hs1'), w('c_hs2'), w('c_drop')])]]
+        for h in hv:
+            hb.append([Paragraph(str(h['n'] or ''), small), Paragraph(h['name'], bold), Paragraph(w.num(h['m1'], 1), right),
+                       Paragraph(w.num(h['m2'], 1), right),
+                       Paragraph(f"<font color='{LOW if (h['drop'] or 0) <= -10 else INK}'>{_signed(w, h['drop'])}</font>", right),
+                       Paragraph(w.num(h['s1'], 1), right), Paragraph(w.num(h['s2'], 1), right),
+                       Paragraph(f"<font color='{LOW if (h['hdrop'] or 0) <= -20 else INK}'>{_signed(w, h['hdrop'])}</font>", right)])
+        ht = Table(hb, colWidths=[width * x for x in (0.06, 0.26, 0.11, 0.11, 0.1, 0.13, 0.13, 0.1)], repeatRows=1)
+        ht.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -1), 0.3, C(LINE)),
+                                ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+        story += [ht]
+    else:
+        story += [Paragraph(w('no_halves'), base)]
+
+    story += [Spacer(1, 14), KeepTogether([Paragraph(w('football'), h2), Spacer(1, 4),
+              Table([[Paragraph(w('football_wait'), base)]], colWidths=[width],
+                    style=TableStyle([('BOX', (0, 0), (-1, -1), 0.6, C(LINE)), ('BACKGROUND', (0, 0), (-1, -1), C('#F6F7F9')),
+                                      ('TOPPADDING', (0, 0), (-1, -1), 8), ('BOTTOMPADDING', (0, 0), (-1, -1), 8)]))])]
+
+    def footer(canvas, doc):
+        canvas.saveState()
+        canvas.setFont('FDC', 7)
+        canvas.setFillColor(C(MUTED))
+        canvas.drawString(margin, 8 * mm, f"Football Data Center.  {w('generated', t=data['generated'])}")
+        canvas.drawRightString(page_w - margin, 8 * mm, w('page', n=doc.page))
+        canvas.setFillColor(C(ACCENT))
+        canvas.rect(margin, page_h - 8 * mm, 18 * mm, 1.2 * mm, stroke=0, fill=1)
+        canvas.restoreState()
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=margin, rightMargin=margin, topMargin=13 * mm, bottomMargin=14 * mm,
+                            title=f"{w('title')}: {s.name}", author='Football Data Center')
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return buf.getvalue()
+
+
+def xlsx(data: dict) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    w = data['w']
+    wb = Workbook()
+    ws = wb.active
+    ws.title = w('players')[:30]
+    ws['A1'] = f"{w('title')}: {data['session'].name}, {data['date'].strftime('%d.%m.%Y')}"
+    ws['A1'].font = Font(bold=True, size=14)
+    header = [w('c_no'), w('c_player'), w('c_pos'), w('c_min'), w('c_dist'), '%', w('c_hsr'), '%', w('c_spr'), '%', w('c_ad'), '%',
+              w('c_vmax'), w('c_pl'), '%']
+    for c, h in enumerate(header, start=1):
+        ws.cell(row=3, column=c, value=h).font = Font(bold=True)
+    for i, r in enumerate(data['rows'] + data['keepers'], start=4):
+        p = r['pct']
+        vals = [r['n'], r['name'], 'GK' if r['gk'] else r['pos'], r['min'], round(r['v']['dist']), p['dist'], round(r['v']['hsr']), p['hsr'],
+                round(r['v']['spr']), p['spr'], round(r['v']['ad']), p['ad'], r['vmax'], round(r['v']['pl']), p['pl']]
+        for c, v in enumerate(vals, start=1):
+            ws.cell(row=i, column=c, value=v)
+    if data['halves']:
+        hs = wb.create_sheet(w('halves')[:30])
+        for c, h in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_hs1'), w('c_hs2'), w('c_drop')], start=1):
+            hs.cell(row=1, column=c, value=h).font = Font(bold=True)
+        for i, h in enumerate(data['halves'], start=2):
+            for c, v in enumerate([h['n'], h['name'], round(h['m1'], 1), round(h['m2'], 1), h['drop'], round(h['s1'], 1),
+                                   round(h['s2'], 1), h['hdrop']], start=1):
+                hs.cell(row=i, column=c, value=v)
+    for sheet in wb.worksheets:
+        for c in range(1, 16):
+            sheet.column_dimensions[get_column_letter(c)].width = 22 if c == 2 else 11
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

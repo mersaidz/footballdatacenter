@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 18:55+0000\n"
+"POT-Creation-Date: 2026-11-27 19:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Your role in this club does not grant access to this data."
 msgstr ""
 
-#: api/serializers.py:134
+#: api/serializers.py:135
 msgid "Return date is before start date."
 msgstr ""
 
@@ -86,95 +86,103 @@ msgstr ""
 msgid "The club has no own team yet: run a sync first."
 msgstr ""
 
-#: clubs/models.py:75
+#: api/views_app.py:191 api/views_app.py:195 api/views_app.py:204
+msgid "Upload a PNG or JPEG image."
+msgstr ""
+
+#: api/views_app.py:197
+msgid "The image is too large (400 KB at most)."
+msgstr ""
+
+#: clubs/models.py:77
 msgid "Cross-club reference is not allowed."
 msgstr ""
 
-#: clubs/models.py:85
+#: clubs/models.py:87
 msgid "Male"
 msgstr ""
 
-#: clubs/models.py:86
+#: clubs/models.py:88
 msgid "Female"
 msgstr ""
 
-#: clubs/models.py:104
+#: clubs/models.py:106
 msgid "Left"
 msgstr ""
 
-#: clubs/models.py:105
+#: clubs/models.py:107
 msgid "Right"
 msgstr ""
 
-#: clubs/models.py:106
+#: clubs/models.py:108
 msgid "Both"
 msgstr ""
 
-#: clubs/models.py:109
+#: clubs/models.py:111
 msgid "Goalkeeper"
 msgstr ""
 
-#: clubs/models.py:110
+#: clubs/models.py:112
 msgid "Centre-back"
 msgstr ""
 
-#: clubs/models.py:111
+#: clubs/models.py:113
 msgid "Full-back / Wing-back"
 msgstr ""
 
-#: clubs/models.py:112
+#: clubs/models.py:114
 msgid "Defensive midfielder"
 msgstr ""
 
-#: clubs/models.py:113
+#: clubs/models.py:115
 msgid "Central midfielder"
 msgstr ""
 
-#: clubs/models.py:114
+#: clubs/models.py:116
 msgid "Attacking midfielder"
 msgstr ""
 
-#: clubs/models.py:115
+#: clubs/models.py:117
 msgid "Winger"
 msgstr ""
 
-#: clubs/models.py:116
+#: clubs/models.py:118
 msgid "Centre-forward"
 msgstr ""
 
-#: clubs/models.py:147
+#: clubs/models.py:149
 msgid "Club admin"
 msgstr ""
 
-#: clubs/models.py:148
+#: clubs/models.py:150
 msgid "Sporting director"
 msgstr ""
 
-#: clubs/models.py:149
+#: clubs/models.py:151
 msgid "Head coach"
 msgstr ""
 
-#: clubs/models.py:150
+#: clubs/models.py:152
 msgid "Assistant coach"
 msgstr ""
 
-#: clubs/models.py:151
+#: clubs/models.py:153
 msgid "Performance / data analyst"
 msgstr ""
 
-#: clubs/models.py:152
+#: clubs/models.py:154
 msgid "Sports scientist / S&C"
 msgstr ""
 
-#: clubs/models.py:153
+#: clubs/models.py:155
 msgid "Physiotherapist"
 msgstr ""
 
-#: clubs/models.py:154
+#: clubs/models.py:156
 msgid "Club doctor"
 msgstr ""
 
-#: clubs/models.py:155
+#: clubs/models.py:157
 msgid "Scout"
 msgstr ""
 

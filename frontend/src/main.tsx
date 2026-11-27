@@ -26,7 +26,7 @@ document.documentElement.lang = getLang();
 const pickedTheme = (() => { try { return !!localStorage.getItem('fdc.theme'); } catch { return false; } })();
 applyTheme((window.location.pathname.startsWith('/p/') || window.location.hash.startsWith('#/p/')) && !pickedTheme ? 'auto' : getTheme());
 
-export interface Membership { club_id: number; club_name: string; club_slug: string; role: string }
+export interface Membership { club_id: number; club_name: string; club_slug: string; role: string; club_logo?: string }
 
 function Login() {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
@@ -101,7 +101,7 @@ function Shell() {
   return (
     <div className="app">
       <nav className="side" aria-label="Main">
-        <div className="brand"><Logo /><div><b>Football Data Center</b><span>{club.club_name}</span></div></div>
+        <div className="brand">{club.club_logo ? <img src={club.club_logo} alt="" style={{ width: 28, height: 28, objectFit: 'contain' }} /> : <Logo />}<div><b>Football Data Center</b><span>{club.club_name}</span></div></div>
         {links.map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `nav${isActive ? ' active' : ''}`}>
             <Icon d={ICONS[icon]} />{label}

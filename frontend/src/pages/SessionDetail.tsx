@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { rpeColor, rpeText } from '../components/Checkin';
-import { clubPath, MetricSetItem, SessionDetail as Detail, useApi } from '../api';
-import { day, num, t } from '../i18n';
+import { clubPath, download, MetricSetItem, SessionDetail as Detail, useApi } from '../api';
+import { DEMO } from '../demo';
+import { day, getLang, num, t } from '../i18n';
 import { CAT_COLOR, Icon, ICONS, Seg, State } from '../components/ui';
 import { TypeBadge } from './Sessions';
 
@@ -40,6 +41,11 @@ export default function SessionDetail() {
         <Link to="/sessions" className="row"><Icon d={ICONS.left} />{t('back_sessions')}</Link>
         <span className="grow" />
         {d && <>
+          {d.session.type === 'match' && !DEMO && (['pdf', 'xlsx'] as const).map((f) => (
+            <button key={f} type="button" className="pill" title={t('match_report')}
+              onClick={() => download(clubPath(`reports/match/${d.session.id}.${f}?lang=${getLang()}`), `match-${d.session.date}.${f}`).catch(() => alert(t('download_failed')))}>
+              <Icon d={ICONS.download} />{t(f === 'pdf' ? 'download_pdf' : 'download_xlsx')}</button>
+          ))}
           <button className="pill" disabled={!d.session.previous_id} onClick={() => { setPeriod(null); nav(`/sessions/${d.session.previous_id}`); }}><Icon d={ICONS.left} />{t('previous')}</button>
           <button className="pill" disabled={!d.session.next_id} onClick={() => { setPeriod(null); nav(`/sessions/${d.session.next_id}`); }}>{t('next')}<Icon d={ICONS.right} /></button>
         </>}

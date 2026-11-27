@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, clubPath, MetricCol, MetricSetItem, useApi } from '../api';
+import { api, ApiError, auth, clubPath, MetricCol, MetricSetItem, useApi } from '../api';
 import { t } from '../i18n';
 import { CAT_COLOR, State } from '../components/ui';
 import { LangSwitch, ThemeSwitch } from '../main';
@@ -34,6 +34,7 @@ export default function Settings({ role }: { role: string }) {
           <h2 style={{ marginTop: 8 }}>{t('theme')}</h2>
           <ThemeSwitch />
         </section>
+        {canManage && <LogoCard />}
         <section className="card">
           <h2>{t('profile')}</h2>
           <State loading={me.loading} error={me.error}>
@@ -106,5 +107,37 @@ export default function Settings({ role }: { role: string }) {
         )}
       </div>
     </>
+  );
+}
+
+function LogoCard() {
+  const clubs = useApi<{ club_id: number; club_logo: string }[]>('clubs/');
+  const [err, setErr] = useState('');
+  const logo = clubs.data?.find((c) => c.club_id === auth.club())?.club_logo || '';
+  const save = (data: string) => api(clubPath('logo/'), { method: data ? 'PUT' : 'DELETE', body: data ? JSON.stringify({ data }) : undefined })
+    .then(() => window.location.reload()).catch((e: ApiError) => setErr(e.detail));
+  const pick = (f: File | undefined) => {
+    setErr('');
+    if (!f) return;
+    if (f.size > 400 * 1024) { setErr(t('logo_too_big')); return; }
+    const r = new FileReader();
+    r.onload = () => save(String(r.result));
+    r.readAsDataURL(f);
+  };
+  return (
+    <section className="card">
+      <h2>{t('club_logo')}</h2>
+      <div className="row" style={{ gap: 16 }}>
+        <span style={{ width: 64, height: 64, borderRadius: 12, background: 'rgba(var(--fg-rgb),0.06)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+          {logo && <img src={logo} alt={t('club_logo')} style={{ maxWidth: 56, maxHeight: 56 }} />}
+        </span>
+        <label className="pill" style={{ cursor: 'pointer' }}>{t('upload')}
+          <input type="file" accept="image/png,image/jpeg" style={{ display: 'none' }} onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
+        {logo && <button className="pill" onClick={() => save('')}>{t('remove')}</button>}
+        <span className="small muted">{t('club_logo_hint')}</span>
+      </div>
+      {err && <div role="alert" style={{ color: 'var(--red)' }}>{err}</div>}
+    </section>
   );
 }

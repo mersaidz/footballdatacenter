@@ -164,3 +164,69 @@ class DailyReportView(_LoadView):
         resp = HttpResponse(body, content_type=ctype)
         resp['Content-Disposition'] = f'attachment; filename="{name}.{fmt}"'
         return resp
+
+
+LOGO_MAX_BYTES = 400 * 1024
+
+
+class ClubLogoView(ClubScopedMixin, generics.GenericAPIView):
+    """
+    PUT    /clubs/{id}/logo/  {"data": "data:image/png;base64,..."}  club crest for the app and reports
+    DELETE /clubs/{id}/logo/
+    Club admins, S&C and analysts (MANAGE_METRICS) may change it.
+    """
+    permission_classes = (HasClubCapability,)
+    required_cap = Cap.VIEW_FOOTBALL_DATA
+    write_cap = Cap.MANAGE_METRICS
+
+    def put(self, request, club_id=None):
+        import base64
+        import binascii
+        import io
+        from PIL import Image
+
+        data = str(request.data.get('data') or '')
+        head, _sep, b64 = data.partition(',')
+        if head not in ('data:image/png;base64', 'data:image/jpeg;base64'):
+            raise ValidationError({'data': _('Upload a PNG or JPEG image.')})
+        try:
+            raw = base64.b64decode(b64, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValidationError({'data': _('Upload a PNG or JPEG image.')})
+        if len(raw) > LOGO_MAX_BYTES:
+            raise ValidationError({'data': _('The image is too large (400 KB at most).')})
+        try:
+            with Image.open(io.BytesIO(raw)) as im:
+                im.verify()
+                if im.format not in ('PNG', 'JPEG'):
+                    raise ValueError
+        except Exception:
+            raise ValidationError({'data': _('Upload a PNG or JPEG image.')})
+        self.club.logo = data
+        self.club.save(update_fields=['logo', 'updated_at'])
+        return Response({'ok': True})
+
+    def delete(self, request, club_id=None):
+        self.club.logo = ''
+        self.club.save(update_fields=['logo', 'updated_at'])
+        return Response({'ok': True})
+
+
+class MatchReportView(_LoadView):
+    """GET /clubs/{id}/reports/match/{session_id}.pdf|xlsx?lang=ru — GPS now, football part once events arrive."""
+
+    def get(self, request, club_id=None, pk=None, fmt='pdf'):
+        from django.http import HttpResponse
+        from django.utils.translation import get_language
+        from reports import match
+
+        if fmt not in ('pdf', 'xlsx'):
+            raise NotFound()
+        session = get_object_or_404(TrainingSession, club=self.club, pk=pk, session_type='match')
+        lang = request.query_params.get('lang') or (get_language() or 'ru')[:2]
+        data = match.build(session.team, session, lang)
+        body = match.pdf(data) if fmt == 'pdf' else match.xlsx(data)
+        resp = HttpResponse(body, content_type='application/pdf' if fmt == 'pdf' else
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        resp['Content-Disposition'] = f'attachment; filename="match-{session.start.date().isoformat()}.{fmt}"'
+        return resp

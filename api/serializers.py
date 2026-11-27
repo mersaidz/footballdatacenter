@@ -25,10 +25,11 @@ class MyClubSerializer(serializers.ModelSerializer):
     club_id = serializers.IntegerField(source='club.id')
     club_name = serializers.CharField(source='club.name')
     club_slug = serializers.CharField(source='club.slug')
+    club_logo = serializers.CharField(source='club.logo')
 
     class Meta:
         model = StaffMembership
-        fields = ('club_id', 'club_name', 'club_slug', 'role')
+        fields = ('club_id', 'club_name', 'club_slug', 'role', 'club_logo')
 
 
 class TeamSerializer(serializers.ModelSerializer):

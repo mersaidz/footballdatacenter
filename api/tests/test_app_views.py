@@ -185,3 +185,36 @@ def test_accel_decel_spike_counts_even_when_distance_is_steady(make_member, club
     row = next(p for p in coach.get(u(club, 'squad-status/')).data['players'] if p['name'] == 'Steady Eddie')
     assert 0.8 < row['acwr_distance'] < 1.3 and row['acwr_accdec'] > 1.5
     assert row['level'] == 'reduce' and row['reasons'][0]['code'] == 'acwr_accdec_high'
+
+
+def test_match_report_compares_players_with_their_usual_match(make_member, club, season):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from reports import match
+    team, sessions, (gk, steady, spike) = season
+    last = sessions[-1]                                                  # day 34: a match
+    data = match.build(team, last, 'ru')
+    by = {r['name']: r for r in data['rows'] + data['keepers']}
+    assert by['Steady Eddie']['pct']['dist'] == 100                      # same as his earlier matches
+    assert by['Spiky Sam']['pct']['dist'] == 240                         # the big week, in a match too
+    assert by['Gil Keeper']['gk'] and data['team_ref']
+    _, coach = make_member(club, 'head_coach')
+    r = coach.get(u(club, f'reports/match/{last.pk}.pdf'))
+    assert r.status_code == 200 and r.content[:4] == b'%PDF'
+    wb = load_workbook(BytesIO(coach.get(u(club, f'reports/match/{last.pk}.xlsx')).content))
+    assert wb.active.cell(row=4, column=2).value in {'Steady Eddie', 'Spiky Sam'}
+    assert coach.get(u(club, f'reports/match/{sessions[0].pk}.pdf')).status_code == 404   # a training, not a match
+
+
+def test_club_logo_upload(make_member, club):
+    import base64
+    import io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new('RGB', (32, 32), '#ff7a45').save(buf, 'PNG')
+    data = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+    _, coach = make_member(club, 'head_coach')
+    _, sc = make_member(club, 'sports_scientist')
+    assert coach.put(u(club, 'logo/'), {'data': data}, format='json').status_code == 403
+    assert sc.put(u(club, 'logo/'), {'data': 'data:image/png;base64,bm90IGFuIGltYWdl'}, format='json').status_code == 400
+    assert sc.put(u(club, 'logo/'), {'data': data}, format='json').status_code == 200
+    assert coach.get('/api/clubs/').data[0]['club_logo'] == data

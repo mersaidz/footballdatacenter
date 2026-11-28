@@ -23,6 +23,15 @@ from .texts import Words
 
 M = {
     'ru': {
+        'usual_val': 'обычно {v}',
+        'season': 'Все матчи',
+        'season_hint': 'Команда в каждом матче: средние значения игроков, сыгравших весь матч. Этот матч выделен, внизу — обычный матч (среднее по остальным).',
+        'c_date': 'Дата',
+        'c_match': 'Матч',
+        'c_n90': 'Игроков 90′',
+        'c_top': 'Макс. скорость',
+        'avg': 'Обычно (без этого матча)',
+        'c_usual90': 'обычно на 90',
         'c_usual': 'Обычно',
         'c_hdrop': 'HSR, разница',
         'c_husual': 'HSR обычно',
@@ -53,6 +62,15 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} км/ч',
     },
     'en': {
+        'usual_val': 'usually {v}',
+        'season': 'All matches',
+        'season_hint': 'The team in each match: averages of the players who played the whole match. This match is highlighted; the usual match (average of the others) is at the bottom.',
+        'c_date': 'Date',
+        'c_match': 'Match',
+        'c_n90': 'Players 90′',
+        'c_top': 'Top speed',
+        'avg': 'Usual (without this match)',
+        'c_usual90': 'usual per 90',
         'c_usual': 'Usual',
         'c_hdrop': 'HSR change',
         'c_husual': 'HSR usual',
@@ -83,6 +101,15 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} km/h',
     },
     'kk': {
+        'usual_val': 'әдетте {v}',
+        'season': 'Барлық матчтар',
+        'season_hint': 'Әр матчтағы команда: бүкіл матчты ойнаған ойыншылардың орташа мәндері. Бұл матч бөлектелген, төменде — әдеттегі матч (қалғандарының орташасы).',
+        'c_date': 'Күні',
+        'c_match': 'Матч',
+        'c_n90': '90′ ойыншылар',
+        'c_top': 'Макс. жылдамдық',
+        'avg': 'Әдетте (бұл матчсыз)',
+        'c_usual90': '90-ға әдетте',
         'c_usual': 'Әдетте',
         'c_hdrop': 'HSR айырма',
         'c_husual': 'HSR әдетте',
@@ -177,7 +204,11 @@ def build(team, session: TrainingSession, lang: str) -> dict:
     team_kpi = {}
     for k in ('dist', 'hsr', 'spr', 'ad'):
         now = mean(r['v'][k] for r in full) if full else None
-        team_kpi[k] = {'value': now, 'pct': round(now / team_ref[k] * 100) if now and team_ref and team_ref.get(k) else None}
+        team_kpi[k] = {'value': now, 'pct': round(now / team_ref[k] * 100) if now and team_ref and team_ref.get(k) else None,
+                       'usual': team_ref.get(k) if team_ref else None}
+    for r in rows + keepers:                                       # his usual match per 90, for Excel and the season page
+        r['usual90'] = ref.get(r['player_id'])
+    season = _season(team, session, gk)
     fastest = max((r for r in rows + keepers if r['vmax']), key=lambda r: r['vmax'], default=None)
 
     # halves: this match, then each player's usual second-half change from his earlier matches
@@ -199,7 +230,7 @@ def build(team, session: TrainingSession, lang: str) -> dict:
 
     return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session,
             'date': session.start.date(), 'team_kpi': team_kpi, 'team_ref': bool(team_ref), 'full_n': len(full), 'fastest': fastest,
-            'rows': rows, 'keepers': keepers, 'halves': halves, 'team_halves': team_halves,
+            'rows': rows, 'keepers': keepers, 'halves': halves, 'season': season, 'team_halves': team_halves,
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
 
 
@@ -264,6 +295,35 @@ def judge_half(drop, hdrop, usual) -> dict:
             'verdict': 'worse' if worse else 'better' if better else 'usual'}
 
 
+SEASON_MATCHES = 15
+
+
+def _season(team, session, gk) -> dict:
+    """Every match up to this one (last 15): team values per full-match outfielder, top speed, and the averages."""
+    matches = list(TrainingSession.objects.filter(team=team, session_type='match', start__lte=session.start)
+                   .order_by('-start')[:SEASON_MATCHES])[::-1]
+    per = defaultdict(lambda: defaultdict(list))
+    top = defaultdict(float)
+    for pl in PlayerLoad.objects.filter(training_session__in=matches):
+        if pl.max_speed_kmh and not pl.quality_flags:
+            top[pl.training_session_id] = max(top[pl.training_session_id], float(pl.max_speed_kmh))
+        if float(pl.duration_min or 0) >= 85 and pl.player_id not in gk:
+            for k, v in _vals(pl).items():
+                per[pl.training_session_id][k].append(v)
+    rows = []
+    for m in matches:
+        d = per.get(m.pk)
+        if not d:
+            continue
+        rows.append({'id': m.pk, 'date': m.start.date(), 'name': m.name, 'n': len(d['dist']), 'current': m.pk == session.pk,
+                     **{k: mean(d[k]) for k in ('dist', 'hsr', 'spr', 'ad')}, 'top': top.get(m.pk) or None})
+    others = [r for r in rows if not r['current']]                 # "usual" never includes the match itself
+    avg = {k: mean(r[k] for r in others) for k in ('dist', 'hsr', 'spr', 'ad')} if others else {}
+    tops = [r['top'] for r in others if r['top']]
+    avg['top'] = mean(tops) if tops else None
+    return {'rows': rows, 'avg': avg}
+
+
 def _signed(w, p):
     return '—' if p is None else f"{'+' if p > 0 else ''}{p}%"
 
@@ -310,14 +370,16 @@ def pdf(data: dict) -> bytes:
 
     # team tiles
     tk = data['team_kpi']
-    def tile(label, value, pct):
+    def tile(label, value, pct, usual=None, unit=' м'):
         sub = f"<font color='{pct_color(pct)}'>{_signed(w, None if pct is None else pct - 100)}</font> {w('vs_usual')}" if pct else w('no_ref')
+        if usual:
+            sub += f"<br/>{w('usual_val', v=w.num(usual) + unit)}"
         return [Paragraph(label, small), Paragraph(value, big), Paragraph(sub, small)]
     fastest = data['fastest']
-    tiles = [tile(w('k_dist'), f"{w.num(tk['dist']['value'])} м" if tk['dist']['value'] else '—', tk['dist']['pct']),
-             tile(w('k_hsr'), f"{w.num(tk['hsr']['value'])} м" if tk['hsr']['value'] else '—', tk['hsr']['pct']),
-             tile(w('k_spr'), f"{w.num(tk['spr']['value'])} м" if tk['spr']['value'] else '—', tk['spr']['pct']),
-             tile(w('k_accdec'), w.num(tk['ad']['value']) if tk['ad']['value'] else '—', tk['ad']['pct']),
+    tiles = [tile(w('k_dist'), f"{w.num(tk['dist']['value'])} м" if tk['dist']['value'] else '—', tk['dist']['pct'], tk['dist']['usual']),
+             tile(w('k_hsr'), f"{w.num(tk['hsr']['value'])} м" if tk['hsr']['value'] else '—', tk['hsr']['pct'], tk['hsr']['usual']),
+             tile(w('k_spr'), f"{w.num(tk['spr']['value'])} м" if tk['spr']['value'] else '—', tk['spr']['pct'], tk['spr']['usual']),
+             tile(w('k_accdec'), w.num(tk['ad']['value']) if tk['ad']['value'] else '—', tk['ad']['pct'], tk['ad']['usual'], ''),
              [Paragraph(w('k_top'), small), Paragraph(w.num(fastest['vmax'], 1) if fastest else '—', big),
               Paragraph(fastest['name'] if fastest else '', small)]]
     kt = Table([tiles], colWidths=[width / 5] * 5)
@@ -406,6 +468,29 @@ def pdf(data: dict) -> bytes:
     else:
         story += [Paragraph(w('no_halves'), base)]
 
+    sz = data['season']
+    if len(sz['rows']) > 1:
+        sh = [[Paragraph(x, ParagraphStyle('th3', parent=small, fontName='FDC-B', alignment=0 if j < 2 else 2))
+               for j, x in enumerate([w('c_date'), w('c_match'), w('c_n90'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_top')])]]
+        st = []
+        for i, m in enumerate(sz['rows'], start=1):
+            fn = bold if m['current'] else base
+            rs = ParagraphStyle('rr', parent=fn, alignment=2)
+            sh.append([Paragraph(m['date'].strftime('%d.%m'), fn), Paragraph(m['name'], fn), Paragraph(str(m['n']), rs),
+                       Paragraph(w.num(m['dist']), rs), Paragraph(w.num(m['hsr']), rs), Paragraph(w.num(m['spr']), rs),
+                       Paragraph(w.num(m['ad']), rs), Paragraph(w.num(m['top'], 1), rs)])
+            if m['current']:
+                st.append(('BACKGROUND', (0, i), (-1, i), C('#FDEBDD')))
+        a = sz['avg']
+        ab = ParagraphStyle('ab', parent=bold, alignment=2)
+        sh.append([Paragraph(w('avg'), bold), '', '', Paragraph(w.num(a['dist']), ab), Paragraph(w.num(a['hsr']), ab),
+                   Paragraph(w.num(a['spr']), ab), Paragraph(w.num(a['ad']), ab), Paragraph(w.num(a['top'], 1), ab)])
+        stt = Table(sh, colWidths=[width * x for x in (0.08, 0.32, 0.09, 0.1, 0.1, 0.1, 0.1, 0.11)], repeatRows=1)
+        stt.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -2), 0.3, C(LINE)),
+                                 ('LINEABOVE', (0, -1), (-1, -1), 0.8, C(INK)), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('SPAN', (0, -1), (2, -1)),
+                                 ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)] + st))
+        story += [Spacer(1, 14), Paragraph(w('season'), h2), Spacer(1, 2), Paragraph(w('season_hint'), small), Spacer(1, 4), stt]
+
     story += [Spacer(1, 14), KeepTogether([Paragraph(w('football'), h2), Spacer(1, 4),
               Table([[Paragraph(w('football_wait'), base)]], colWidths=[width],
                     style=TableStyle([('BOX', (0, 0), (-1, -1), 0.6, C(LINE)), ('BACKGROUND', (0, 0), (-1, -1), C('#F6F7F9')),
@@ -440,13 +525,16 @@ def xlsx(data: dict) -> bytes:
     ws['A1'] = f"{w('title')}: {data['session'].name}, {data['date'].strftime('%d.%m.%Y')}"
     ws['A1'].font = Font(bold=True, size=14)
     header = [w('c_no'), w('c_player'), w('c_pos'), w('c_min'), w('c_dist'), '%', w('c_hsr'), '%', w('c_spr'), '%', w('c_ad'), '%',
-              w('c_vmax'), w('c_pl'), '%']
+              w('c_vmax'), w('c_pl'), '%', f"{w('c_dist')} {w('c_usual90')}", f"{w('c_hsr')} {w('c_usual90')}",
+              f"{w('c_spr')} {w('c_usual90')}", f"{w('c_ad')} {w('c_usual90')}"]
     for c, h in enumerate(header, start=1):
         ws.cell(row=3, column=c, value=h).font = Font(bold=True)
     for i, r in enumerate(data['rows'] + data['keepers'], start=4):
         p = r['pct']
         vals = [r['n'], r['name'], 'GK' if r['gk'] else r['pos'], r['min'], round(r['v']['dist']), p['dist'], round(r['v']['hsr']), p['hsr'],
                 round(r['v']['spr']), p['spr'], round(r['v']['ad']), p['ad'], r['vmax'], round(r['v']['pl']), p['pl']]
+        u = r.get('usual90') or {}
+        vals += [round(u[k]) if u.get(k) is not None else None for k in ('dist', 'hsr', 'spr', 'ad')]
         for c, v in enumerate(vals, start=1):
             ws.cell(row=i, column=c, value=v)
     if data['halves']:
@@ -458,8 +546,19 @@ def xlsx(data: dict) -> bytes:
             for c, v in enumerate([h['n'], h['name'], round(h['m1'], 1), round(h['m2'], 1), h['drop'], h['usual_drop'], round(h['s1'], 1),
                                    round(h['s2'], 1), h['hdrop'], h['usual_hdrop'], w('v_' + h['verdict'])], start=1):
                 hs.cell(row=i, column=c, value=v)
+    if data['season']['rows']:
+        ss = wb.create_sheet(w('season')[:30])
+        for c, h in enumerate([w('c_date'), w('c_match'), w('c_n90'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_top')], start=1):
+            ss.cell(row=1, column=c, value=h).font = Font(bold=True)
+        for i, m in enumerate(data['season']['rows'], start=2):
+            for c, v in enumerate([m['date'], m['name'], m['n'], round(m['dist']), round(m['hsr']), round(m['spr']), round(m['ad']),
+                                   m['top']], start=1):
+                cell = ss.cell(row=i, column=c, value=v)
+                if m['current']:
+                    cell.font = Font(bold=True)
+            ss.cell(row=i, column=1).number_format = 'DD.MM.YYYY'
     for sheet in wb.worksheets:
-        for c in range(1, 16):
+        for c in range(1, 20):
             sheet.column_dimensions[get_column_letter(c)].width = 22 if c == 2 else 11
     buf = io.BytesIO()
     wb.save(buf)

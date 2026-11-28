@@ -23,6 +23,19 @@ from .texts import Words
 
 M = {
     'ru': {
+        'c_usual': 'Обычно',
+        'c_hdrop': 'HSR, разница',
+        'c_husual': 'HSR обычно',
+        'c_verdict': 'Итог',
+        'v_worse': 'хуже обычного',
+        'v_usual': 'как обычно',
+        'v_better': 'лучше обычного',
+        'v_no_history': 'мало матчей',
+        'v_no_history_drop': 'заметное падение (мало матчей)',
+        'team_usual': 'Обычно у команды {u}.',
+        'worse_list': 'Хуже своего обычного: {names}.',
+        'better_list': 'Лучше своего обычного: {names}.',
+        'halves_hint2': 'Второй тайм сравниваем с первым, а итог — с тем, как обычно меняется именно этот игрок (по его прошлым матчам, нужно 3+). Красный: хуже его обычного на 8+ п.п. по дистанции или на 20+ по HSR.',
         'title': 'Отчёт по матчу', 'team': 'Команда', 'vs_usual': 'к обычному матчу', 'no_ref': 'нет прошлых матчей для сравнения',
         'k_dist': 'Дистанция на игрока', 'k_hsr': 'HSR на игрока', 'k_spr': 'Спринт на игрока', 'k_accdec': 'Рывки и торможения',
         'k_top': 'Макс. скорость', 'k_full': 'по {n} игрокам, сыгравшим весь матч',
@@ -40,6 +53,19 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} км/ч',
     },
     'en': {
+        'c_usual': 'Usual',
+        'c_hdrop': 'HSR change',
+        'c_husual': 'HSR usual',
+        'c_verdict': 'Verdict',
+        'v_worse': 'worse than usual',
+        'v_usual': 'as usual',
+        'v_better': 'better than usual',
+        'v_no_history': 'few matches',
+        'v_no_history_drop': 'clear drop (few matches)',
+        'team_usual': 'The team usually: {u}.',
+        'worse_list': 'Worse than their usual: {names}.',
+        'better_list': 'Better than their usual: {names}.',
+        'halves_hint2': 'Second half against first, judged against how this player usually changes (his earlier matches, 3+ needed). Red: 8+ points worse than his usual in distance or 20+ in HSR.',
         'title': 'Match report', 'team': 'Team', 'vs_usual': 'vs usual match', 'no_ref': 'no previous matches to compare',
         'k_dist': 'Distance per player', 'k_hsr': 'HSR per player', 'k_spr': 'Sprint per player', 'k_accdec': 'Accelerations and decelerations',
         'k_top': 'Top speed', 'k_full': 'over {n} players who played the whole match',
@@ -57,6 +83,19 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} km/h',
     },
     'kk': {
+        'c_usual': 'Әдетте',
+        'c_hdrop': 'HSR айырма',
+        'c_husual': 'HSR әдетте',
+        'c_verdict': 'Қорытынды',
+        'v_worse': 'әдеттегіден нашар',
+        'v_usual': 'әдеттегідей',
+        'v_better': 'әдеттегіден жақсы',
+        'v_no_history': 'матч аз',
+        'v_no_history_drop': 'айқын төмендеу (матч аз)',
+        'team_usual': 'Командада әдетте {u}.',
+        'worse_list': 'Өз әдетінен нашар: {names}.',
+        'better_list': 'Өз әдетінен жақсы: {names}.',
+        'halves_hint2': 'Екінші тайм біріншімен салыстырылады, ал қорытынды — дәл осы ойыншының әдеттегі өзгерісімен (алдыңғы матчтары бойынша, 3+ керек). Қызыл: қашықтықта әдетінен 8+ п.п. немесе HSR-да 20+ нашар.',
         'title': 'Матч бойынша есеп', 'team': 'Команда', 'vs_usual': 'әдеттегі матчқа', 'no_ref': 'салыстыруға алдыңғы матчтар жоқ',
         'k_dist': 'Ойыншыға қашықтық', 'k_hsr': 'Ойыншыға HSR', 'k_spr': 'Ойыншыға спринт', 'k_accdec': 'Жылдамдату мен тежеу',
         'k_top': 'Макс. жылдамдық', 'k_full': 'бүкіл матчты ойнаған {n} ойыншы бойынша',
@@ -135,38 +174,94 @@ def build(team, session: TrainingSession, lang: str) -> dict:
     rows.sort(key=lambda r: (r['min'] < 60, POS_ORDER.get(r['pos'], 7), r['n'] or 99))
 
     full = [r for r in rows if r['min'] >= 85]
-    team = {}
+    team_kpi = {}
     for k in ('dist', 'hsr', 'spr', 'ad'):
         now = mean(r['v'][k] for r in full) if full else None
-        team[k] = {'value': now, 'pct': round(now / team_ref[k] * 100) if now and team_ref and team_ref.get(k) else None}
+        team_kpi[k] = {'value': now, 'pct': round(now / team_ref[k] * 100) if now and team_ref and team_ref.get(k) else None}
     fastest = max((r for r in rows + keepers if r['vmax']), key=lambda r: r['vmax'], default=None)
 
-    # halves
-    periods = {p.role: p for p in ActivityPeriod.objects.filter(training_session=session, role__in=('first_half', 'second_half'))}
-    halves = []
-    if len(periods) == 2:
-        by = defaultdict(dict)
-        for x in PeriodLoad.objects.filter(period__in=periods.values()).select_related('player', 'period'):
-            by[x.player_id][x.period.role] = x
-        for pid, h in by.items():
-            a, b = h.get('first_half'), h.get('second_half')
-            if not (a and b and float(a.duration_min or 0) >= 30 and float(b.duration_min or 0) >= 30) or pid in gk:
-                continue
-            m1, m2 = float(a.total_distance_m or 0) / float(a.duration_min), float(b.total_distance_m or 0) / float(b.duration_min)
-            s1, s2 = float(a.hsr_distance_m or 0) / float(a.duration_min), float(b.hsr_distance_m or 0) / float(b.duration_min)
-            halves.append({'n': a.player.shirt_number, 'name': a.player.display_name, 'm1': m1, 'm2': m2, 's1': s1, 's2': s2,
-                           'drop': round((m2 / m1 - 1) * 100) if m1 else None, 'hdrop': round((s2 / s1 - 1) * 100) if s1 else None})
-        halves.sort(key=lambda h: h['drop'] if h['drop'] is not None else 0)
+    # halves: this match, then each player's usual second-half change from his earlier matches
+    halves = [h for h in _halves_of(session, gk)]
+    usual = _usual_half_change(team, session, gk)
+    for h in halves:
+        u = usual.get(h['player_id'])
+        h.update(judge_half(h['drop'], h['hdrop'], u))
+    halves.sort(key=lambda h: (VERDICT_ORDER[h['verdict']], h['drop'] if h['drop'] is not None else 0))
     team_halves = None
     if halves:
         m1, m2 = mean(h['m1'] for h in halves), mean(h['m2'] for h in halves)
         s1, s2 = mean(h['s1'] for h in halves), mean(h['s2'] for h in halves)
-        team_halves = {'m2': m2, 'pct': round((m2 / m1 - 1) * 100) if m1 else 0, 'hpct': round((s2 / s1 - 1) * 100) if s1 else 0}
+        team_usual = [mean(xs) for xs in usual.pop('__team__', {}).values()] if usual else []
+        team_halves = {'m2': m2, 'pct': round((m2 / m1 - 1) * 100) if m1 else 0, 'hpct': round((s2 / s1 - 1) * 100) if s1 else 0,
+                       'usual': round(mean(team_usual)) if len(team_usual) >= HALF_MIN_MATCHES else None,
+                       'worse': [h['name'] for h in halves if h['verdict'] == 'worse'],
+                       'better': [h['name'] for h in halves if h['verdict'] == 'better']}
 
     return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session,
-            'date': session.start.date(), 'team_kpi': team, 'team_ref': bool(team_ref), 'full_n': len(full), 'fastest': fastest,
+            'date': session.start.date(), 'team_kpi': team_kpi, 'team_ref': bool(team_ref), 'full_n': len(full), 'fastest': fastest,
             'rows': rows, 'keepers': keepers, 'halves': halves, 'team_halves': team_halves,
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
+
+
+# Second half against first, judged against the player's own habit (some always drop 6%, some never do).
+HALF_MIN_MATCHES = 3          # earlier matches with both halves before we trust "his usual"
+HALF_DIST_MARGIN, HALF_HSR_MARGIN = 8, 20   # points beyond his usual (or beyond his own spread, if wider)
+FALLBACK_DIST_DROP, FALLBACK_HSR_DROP = -10, -20   # without history: the plain thresholds
+VERDICT_ORDER = {'worse': 0, 'no_history_drop': 1, 'usual': 2, 'no_history': 2, 'better': 3}
+
+
+def _halves_of(session, gk) -> list[dict]:
+    periods = {p.role: p for p in ActivityPeriod.objects.filter(training_session=session, role__in=('first_half', 'second_half'))}
+    if len(periods) != 2:
+        return []
+    by = defaultdict(dict)
+    for x in PeriodLoad.objects.filter(period__in=periods.values()).select_related('player', 'period'):
+        by[x.player_id][x.period.role] = x
+    out = []
+    for pid, h in by.items():
+        a, b = h.get('first_half'), h.get('second_half')
+        if pid in gk or not (a and b and float(a.duration_min or 0) >= 30 and float(b.duration_min or 0) >= 30):
+            continue
+        m1, m2 = float(a.total_distance_m or 0) / float(a.duration_min), float(b.total_distance_m or 0) / float(b.duration_min)
+        s1, s2 = float(a.hsr_distance_m or 0) / float(a.duration_min), float(b.hsr_distance_m or 0) / float(b.duration_min)
+        out.append({'player_id': pid, 'n': a.player.shirt_number, 'name': a.player.display_name, 'm1': m1, 'm2': m2, 's1': s1, 's2': s2,
+                    'drop': round((m2 / m1 - 1) * 100) if m1 else None, 'hdrop': round((s2 / s1 - 1) * 100) if s1 else None})
+    return out
+
+
+def _usual_half_change(team, session, gk) -> dict:
+    """player → {'drop': [...], 'hdrop': [...]} from earlier matches; '__team__' → session → team drops."""
+    earlier = TrainingSession.objects.filter(team=team, session_type='match', start__lt=session.start).order_by('-start')[:20]
+    out = defaultdict(lambda: defaultdict(list))
+    team_drops = defaultdict(list)
+    for s in earlier:
+        for h in _halves_of(s, gk):
+            if h['drop'] is not None:
+                out[h['player_id']]['drop'].append(h['drop'])
+                team_drops[s.pk].append(h['drop'])
+            if h['hdrop'] is not None:
+                out[h['player_id']]['hdrop'].append(h['hdrop'])
+    result = dict(out)
+    result['__team__'] = team_drops
+    return result
+
+
+def judge_half(drop, hdrop, usual) -> dict:
+    """
+    'worse' / 'usual' / 'better' than the player's own second-half habit; without 3+ earlier matches
+    fall back to plain thresholds ('no_history_drop' when he dropped more than 10% / HSR 20%).
+    """
+    from statistics import pstdev
+    if not usual or len(usual.get('drop', [])) < HALF_MIN_MATCHES or drop is None:
+        dropped = (drop is not None and drop <= FALLBACK_DIST_DROP) or (hdrop is not None and hdrop <= FALLBACK_HSR_DROP)
+        return {'usual_drop': None, 'usual_hdrop': None, 'verdict': 'no_history_drop' if dropped else 'no_history'}
+    ud, uh = mean(usual['drop']), mean(usual['hdrop']) if usual.get('hdrop') else None
+    md = max(HALF_DIST_MARGIN, pstdev(usual['drop']))
+    mh = max(HALF_HSR_MARGIN, pstdev(usual['hdrop'])) if uh is not None and len(usual['hdrop']) > 1 else HALF_HSR_MARGIN
+    worse = drop <= ud - md or (uh is not None and hdrop is not None and hdrop <= uh - mh)
+    better = not worse and drop >= ud + md
+    return {'usual_drop': round(ud), 'usual_hdrop': round(uh) if uh is not None else None,
+            'verdict': 'worse' if worse else 'better' if better else 'usual'}
 
 
 def _signed(w, p):
@@ -263,7 +358,7 @@ def pdf(data: dict) -> bytes:
         story += [Spacer(1, 3), Paragraph(w('gk_note'), small)]
 
     # halves
-    story += [PageBreak(), Paragraph(w('halves'), h2), Spacer(1, 2), Paragraph(w('halves_hint'), small), Spacer(1, 6)]
+    story += [PageBreak(), Paragraph(w('halves'), h2), Spacer(1, 2), Paragraph(w('halves_hint2'), small), Spacer(1, 6)]
     if data['halves']:
         hv = data['halves']
         d = Drawing(width, 150)
@@ -284,19 +379,29 @@ def pdf(data: dict) -> bytes:
         d.add(String(30, 8, f"■ {w('c_h1')}", fontName='FDC', fontSize=7, fillColor=C('#6B7482')))
         d.add(String(130, 8, f"■ {w('c_h2')}", fontName='FDC', fontSize=7, fillColor=C(ACCENT)))
         th = data['team_halves']
-        story += [d, Spacer(1, 4), Paragraph(w('team_drop', d=w.num(th['m2'], 1), p=_signed(w, th['pct']), h=_signed(w, th['hpct'])), base),
-                  Spacer(1, 6)]
-        hb = [[Paragraph(x, ParagraphStyle('th2', parent=small, fontName='FDC-B', alignment=0 if j < 2 else 2))
-               for j, x in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_hs1'), w('c_hs2'), w('c_drop')])]]
+        line = w('team_drop', d=w.num(th['m2'], 1), p=_signed(w, th['pct']), h=_signed(w, th['hpct']))
+        if th['usual'] is not None:
+            line += ' ' + w('team_usual', u=_signed(w, th['usual']))
+        if th['worse']:
+            line += f" <font color='{LOW}'>{w('worse_list', names=', '.join(th['worse']))}</font>"
+        if th['better']:
+            line += f" <font color='{GOOD}'>{w('better_list', names=', '.join(th['better']))}</font>"
+        story += [d, Spacer(1, 4), Paragraph(line, base), Spacer(1, 6)]
+        VCOL = {'worse': LOW, 'no_history_drop': OK_, 'usual': INK, 'no_history': MUTED, 'better': GOOD}
+        hb = [[Paragraph(x, ParagraphStyle('th2', parent=small, fontName='FDC-B', alignment=0 if j in (1, 8) else 2))
+               for j, x in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_usual'), w('c_hdrop'),
+                                      w('c_husual'), w('c_verdict')])]]
         for h in hv:
+            vc = VCOL[h['verdict']]
             hb.append([Paragraph(str(h['n'] or ''), small), Paragraph(h['name'], bold), Paragraph(w.num(h['m1'], 1), right),
-                       Paragraph(w.num(h['m2'], 1), right),
-                       Paragraph(f"<font color='{LOW if (h['drop'] or 0) <= -10 else INK}'>{_signed(w, h['drop'])}</font>", right),
-                       Paragraph(w.num(h['s1'], 1), right), Paragraph(w.num(h['s2'], 1), right),
-                       Paragraph(f"<font color='{LOW if (h['hdrop'] or 0) <= -20 else INK}'>{_signed(w, h['hdrop'])}</font>", right)])
-        ht = Table(hb, colWidths=[width * x for x in (0.06, 0.26, 0.11, 0.11, 0.1, 0.13, 0.13, 0.1)], repeatRows=1)
+                       Paragraph(w.num(h['m2'], 1), right), Paragraph(f"<font color='{vc}'>{_signed(w, h['drop'])}</font>", right),
+                       Paragraph(_signed(w, h['usual_drop']), ParagraphStyle('u', parent=right, textColor=C(MUTED))),
+                       Paragraph(f"<font color='{vc}'>{_signed(w, h['hdrop'])}</font>", right),
+                       Paragraph(_signed(w, h['usual_hdrop']), ParagraphStyle('u2', parent=right, textColor=C(MUTED))),
+                       Paragraph(f"<font color='{vc}'>{w('v_' + h['verdict'])}</font>", base)])
+        ht = Table(hb, colWidths=[width * x for x in (0.05, 0.22, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.19)], repeatRows=1)
         ht.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -1), 0.3, C(LINE)),
-                                ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+                                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
         story += [ht]
     else:
         story += [Paragraph(w('no_halves'), base)]
@@ -346,11 +451,12 @@ def xlsx(data: dict) -> bytes:
             ws.cell(row=i, column=c, value=v)
     if data['halves']:
         hs = wb.create_sheet(w('halves')[:30])
-        for c, h in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_hs1'), w('c_hs2'), w('c_drop')], start=1):
+        for c, h in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_usual'), w('c_hs1'), w('c_hs2'),
+                               w('c_hdrop'), w('c_husual'), w('c_verdict')], start=1):
             hs.cell(row=1, column=c, value=h).font = Font(bold=True)
         for i, h in enumerate(data['halves'], start=2):
-            for c, v in enumerate([h['n'], h['name'], round(h['m1'], 1), round(h['m2'], 1), h['drop'], round(h['s1'], 1),
-                                   round(h['s2'], 1), h['hdrop']], start=1):
+            for c, v in enumerate([h['n'], h['name'], round(h['m1'], 1), round(h['m2'], 1), h['drop'], h['usual_drop'], round(h['s1'], 1),
+                                   round(h['s2'], 1), h['hdrop'], h['usual_hdrop'], w('v_' + h['verdict'])], start=1):
                 hs.cell(row=i, column=c, value=v)
     for sheet in wb.worksheets:
         for c in range(1, 16):

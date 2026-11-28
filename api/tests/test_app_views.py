@@ -218,3 +218,15 @@ def test_club_logo_upload(make_member, club):
     assert sc.put(u(club, 'logo/'), {'data': 'data:image/png;base64,bm90IGFuIGltYWdl'}, format='json').status_code == 400
     assert sc.put(u(club, 'logo/'), {'data': data}, format='json').status_code == 200
     assert coach.get('/api/clubs/').data[0]['club_logo'] == data
+
+
+def test_second_half_judged_against_the_players_own_habit():
+    from reports.match import judge_half
+    always_drops = {'drop': [-5, -6, -7, -6], 'hdrop': [-15, -10, -20, -12]}
+    never_drops = {'drop': [0, 1, -1, 0], 'hdrop': [0, 5, -5, 2]}
+    assert judge_half(-8, -14, always_drops)['verdict'] == 'usual'       # −8% is normal for him
+    assert judge_half(-12, 0, never_drops)['verdict'] == 'worse'          # −12% is not normal for him
+    assert judge_half(10, 5, never_drops)['verdict'] == 'better'          # he added after the break
+    assert judge_half(-2, -45, never_drops)['verdict'] == 'worse'         # HSR collapsed
+    assert judge_half(-12, 0, {'drop': [0, 1]})['verdict'] == 'no_history_drop'   # 2 matches: plain −10% rule
+    assert judge_half(-3, 0, None) == {'usual_drop': None, 'usual_hdrop': None, 'verdict': 'no_history'}

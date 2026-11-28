@@ -224,7 +224,11 @@ class MatchReportView(_LoadView):
             raise NotFound()
         session = get_object_or_404(TrainingSession, club=self.club, pk=pk, session_type='match')
         lang = request.query_params.get('lang') or (get_language() or 'ru')[:2]
-        data = match.build(session.team, session, lang)
+        fm = None
+        if fid := request.query_params.get('football_match'):          # demo / manual: which provider match is this
+            from football.models import Match
+            fm = get_object_or_404(Match, club=self.club, pk=fid)
+        data = match.build(session.team, session, lang, fm)
         body = match.pdf(data) if fmt == 'pdf' else match.xlsx(data)
         resp = HttpResponse(body, content_type='application/pdf' if fmt == 'pdf' else
                             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

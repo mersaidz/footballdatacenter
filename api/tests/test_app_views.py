@@ -222,11 +222,13 @@ def test_club_logo_upload(make_member, club):
 
 def test_second_half_judged_against_the_players_own_habit():
     from reports.match import judge_half
-    always_drops = {'drop': [-5, -6, -7, -6], 'hdrop': [-15, -10, -20, -12]}
-    never_drops = {'drop': [0, 1, -1, 0], 'hdrop': [0, 5, -5, 2]}
-    assert judge_half(-8, -14, always_drops)['verdict'] == 'usual'       # −8% is normal for him
-    assert judge_half(-12, 0, never_drops)['verdict'] == 'worse'          # −12% is not normal for him
-    assert judge_half(10, 5, never_drops)['verdict'] == 'better'          # he added after the break
-    assert judge_half(-2, -45, never_drops)['verdict'] == 'worse'         # HSR collapsed
-    assert judge_half(-12, 0, {'drop': [0, 1]})['verdict'] == 'no_history_drop'   # 2 matches: plain −10% rule
-    assert judge_half(-3, 0, None) == {'usual_drop': None, 'usual_hdrop': None, 'verdict': 'no_history'}
+    always_drops = {'dist': [-5, -6, -7, -6], 'hsr': [-15, -10, -20, -12], 'ad': [-8, -10, -9, -11], 'pl': [-5, -6, -4, -5]}
+    never_drops = {'dist': [0, 1, -1, 0], 'hsr': [0, 5, -5, 2], 'ad': [0, 2, -2, 1], 'pl': [0, 1, 0, -1]}
+    ch = lambda d, h, a, p: {'dist': d, 'hsr': h, 'ad': a, 'pl': p}           # noqa: E731
+    assert judge_half(ch(-8, -14, -10, -6), always_drops)['verdict'] == 'usual'     # his normal second half
+    worse = judge_half(ch(-12, 0, -20, -3), never_drops)
+    assert worse['verdict'] == 'worse' and worse['flags'] == {'dist': 'worse', 'ad': 'worse'}   # two measures agree
+    assert judge_half(ch(-2, -45, 0, 0), never_drops)['verdict'] == 'usual'        # HSR alone is not enough
+    assert judge_half(ch(10, 25, 18, 9), never_drops)['verdict'] == 'better'
+    assert judge_half(ch(-12, -25, 0, 0), {'dist': [0, 1]})['verdict'] == 'no_history_drop'   # 2 matches: plain rule
+    assert judge_half(ch(-12, 0, 0, 0), None)['verdict'] == 'no_history'

@@ -23,6 +23,30 @@ from .texts import Words
 
 M = {
     'ru': {
+        'fb_pass_short': 'Передачи',
+        'fb_demo': 'Демо: футбольная часть взята из матча IMPECT open data ({m}) и привязана к тестовым игрокам. С реальным клубом сюда попадёт этот же матч.',
+        'fb_xg': 'xG',
+        'fb_shots': 'Удары',
+        'fb_packing': 'Packing',
+        'fb_pass': 'Точность передач',
+        'fb_wins': 'Отборы',
+        'fb_losses': 'Потери',
+        'fb_ground': 'Единоборства на земле',
+        'fb_aerial': 'Верховые единоборства',
+        'fb_shotmap': 'Удары: {n}, голы: {g}. Размер круга — xG.',
+        'fb_players': 'Игроки с мячом и без',
+        'fb_players_hint': 'Футбольные показатели за матч и рядом GPS этого же игрока: видно, кто много бегал, но мало давал команде с мячом, и наоборот.',
+        'fb_source': 'Событийные данные: {p}. Packing — сколько соперников обыграно передачами и ведениями.',
+        'c_mmin': 'м/мин 1→2',
+        'c_hsrmin': 'HSR/мин',
+        'c_admin': 'Уск.+торм./мин',
+        'c_plmin': 'PlayerLoad/мин',
+        'usual_short': 'обычно {v}',
+        'm_dist': 'м/мин',
+        'm_hsr': 'HSR/мин',
+        'm_ad': 'Уск.+торм./мин',
+        'm_pl': 'PL/мин',
+        'halves_hint3': 'Второй тайм против первого по четырём показателям: метры, HSR, ускорения и торможения, PlayerLoad (всё в минуту). Каждый сравниваем с тем, как обычно меняется этот игрок (3+ прошлых матча). Итог «хуже обычного» — только если хуже сразу два показателя и больше: так тактика и случайность реже выглядят как усталость.',
         'season': 'Сезон',
         'season_count': 'Матчей за последние 12 месяцев: {n} (официальных {o}, товарищеских {f}).',
         'usual_official': '«Обычный матч» считаем по официальным матчам.',
@@ -69,6 +93,30 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} км/ч',
     },
     'en': {
+        'fb_pass_short': 'Passes',
+        'fb_demo': 'Demo: the football part comes from an IMPECT open-data match ({m}) linked to the test players. With a real club this is the same match.',
+        'fb_xg': 'xG',
+        'fb_shots': 'Shots',
+        'fb_packing': 'Packing',
+        'fb_pass': 'Pass accuracy',
+        'fb_wins': 'Ball wins',
+        'fb_losses': 'Ball losses',
+        'fb_ground': 'Ground duels',
+        'fb_aerial': 'Aerial duels',
+        'fb_shotmap': 'Shots: {n}, goals: {g}. Circle size is xG.',
+        'fb_players': 'Players on and off the ball',
+        'fb_players_hint': "Football numbers for the match with the player's GPS beside them: who ran a lot but gave little on the ball, and the other way round.",
+        'fb_source': 'Event data: {p}. Packing is how many opponents were bypassed by passes and carries.',
+        'c_mmin': 'm/min 1→2',
+        'c_hsrmin': 'HSR/min',
+        'c_admin': 'Acc+dec/min',
+        'c_plmin': 'PlayerLoad/min',
+        'usual_short': 'usually {v}',
+        'm_dist': 'm/min',
+        'm_hsr': 'HSR/min',
+        'm_ad': 'Acc+dec/min',
+        'm_pl': 'PL/min',
+        'halves_hint3': 'Second half against first on four measures: metres, HSR, accelerations and decelerations, PlayerLoad (all per minute), each against how this player usually changes (3+ earlier matches). "Worse than usual" only when two or more measures agree, so tactics and chance look less like fatigue.',
         'season': 'Season',
         'season_count': 'Matches in the last 12 months: {n} ({o} official, {f} friendlies).',
         'usual_official': 'The usual match is taken from official matches.',
@@ -115,6 +163,30 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} km/h',
     },
     'kk': {
+        'fb_pass_short': 'Пастар',
+        'fb_demo': 'Демо: футбол бөлімі IMPECT open data матчынан ({m}) алынып, сынақ ойыншыларына байланыстырылған. Нақты клубта дәл осы матч болады.',
+        'fb_xg': 'xG',
+        'fb_shots': 'Соққылар',
+        'fb_packing': 'Packing',
+        'fb_pass': 'Пас дәлдігі',
+        'fb_wins': 'Доп алу',
+        'fb_losses': 'Доп жоғалту',
+        'fb_ground': 'Жердегі жекпе-жек',
+        'fb_aerial': 'Әуедегі жекпе-жек',
+        'fb_shotmap': 'Соққылар: {n}, голдар: {g}. Шеңбер өлшемі — xG.',
+        'fb_players': 'Доппен және допсыз ойыншылар',
+        'fb_players_hint': 'Матчтағы футбол көрсеткіштері және қасында сол ойыншының GPS-і.',
+        'fb_source': 'Оқиға деректері: {p}. Packing — пастар мен доп жүргізу арқылы өтілген қарсыластар саны.',
+        'c_mmin': 'м/мин 1→2',
+        'c_hsrmin': 'HSR/мин',
+        'c_admin': 'Жылд.+теж./мин',
+        'c_plmin': 'PlayerLoad/мин',
+        'usual_short': 'әдетте {v}',
+        'm_dist': 'м/мин',
+        'm_hsr': 'HSR/мин',
+        'm_ad': 'Жылд.+теж./мин',
+        'm_pl': 'PL/мин',
+        'halves_hint3': 'Екінші тайм бірінші таймен төрт көрсеткіш бойынша: метр, HSR, жылдамдату мен тежеу, PlayerLoad (бәрі минутына). Әрқайсысы осы ойыншының әдеттегі өзгерісімен салыстырылады (3+ алдыңғы матч). «Әдеттегіден нашар» — екі немесе одан көп көрсеткіш нашарласа ғана.',
         'season': 'Маусым',
         'season_count': 'Соңғы 12 айдағы матчтар: {n} (ресми {o}, жолдастық {f}).',
         'usual_official': '«Әдеттегі матч» ресми матчтар бойынша есептеледі.',
@@ -189,7 +261,7 @@ def _vals(pl) -> dict:
             'ad': f(pl.accelerations) + f(pl.decelerations), 'pl': f(pl.player_load)}
 
 
-def build(team, session: TrainingSession, lang: str) -> dict:
+def build(team, session: TrainingSession, lang: str, football_match=None) -> dict:
     w = _W(lang)
     loads = list(PlayerLoad.objects.filter(training_session=session).select_related('player'))
     gk = perf.goalkeepers(team)
@@ -231,14 +303,14 @@ def build(team, session: TrainingSession, lang: str) -> dict:
         r['usual90'] = ref.get(r['player_id'])
     season = _season(team, session, gk, usual_ids)
     season['kind'] = usual_kind
+    fb = football(team, session, football_match, {r['player_id']: r for r in rows + keepers})
     fastest = max((r for r in rows + keepers if r['vmax']), key=lambda r: r['vmax'], default=None)
 
     # halves: this match, then each player's usual second-half change from his earlier matches
     halves = [h for h in _halves_of(session, gk)]
     usual = _usual_half_change(usual_ids[:20], gk)
     for h in halves:
-        u = usual.get(h['player_id'])
-        h.update(judge_half(h['drop'], h['hdrop'], u))
+        h.update(judge_half(h['change'], usual.get(h['player_id'])))
     halves.sort(key=lambda h: (VERDICT_ORDER[h['verdict']], h['drop'] if h['drop'] is not None else 0))
     team_halves = None
     if halves:
@@ -252,15 +324,24 @@ def build(team, session: TrainingSession, lang: str) -> dict:
 
     return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session,
             'date': session.start.date(), 'team_kpi': team_kpi, 'team_ref': bool(team_ref), 'full_n': len(full), 'fastest': fastest,
-            'rows': rows, 'keepers': keepers, 'halves': halves, 'season': season, 'team_halves': team_halves,
+            'rows': rows, 'keepers': keepers, 'halves': halves, 'season': season, 'football': fb, 'team_halves': team_halves,
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
 
 
 # Second half against first, judged against the player's own habit (some always drop 6%, some never do).
+# Four measures, because one alone is noisy (HSR swings 15–30% between matches) and tactics move running
+# more than fatigue does: a player is "worse than usual" only when at least two of them say so.
 HALF_MIN_MATCHES = 3          # earlier matches with both halves before we trust "his usual"
-HALF_DIST_MARGIN, HALF_HSR_MARGIN = 8, 20   # points beyond his usual (or beyond his own spread, if wider)
-FALLBACK_DIST_DROP, FALLBACK_HSR_DROP = -10, -20   # without history: the plain thresholds
+HALF_METRICS = ('dist', 'hsr', 'ad', 'pl')          # m/min, HSR m/min, accelerations+decelerations /min, PlayerLoad /min
+HALF_MARGIN = {'dist': 8, 'hsr': 20, 'ad': 15, 'pl': 8}        # points beyond his usual (or his own spread, if wider)
+HALF_FALLBACK = {'dist': -10, 'hsr': -20, 'ad': -15, 'pl': -10}  # without history: plain thresholds
+HALF_AGREE = 2                # measures that must agree
 VERDICT_ORDER = {'worse': 0, 'no_history_drop': 1, 'usual': 2, 'no_history': 2, 'better': 3}
+
+
+def _rate(x, field_a, field_b=None) -> float:
+    v = float(getattr(x, field_a) or 0) + (float(getattr(x, field_b) or 0) if field_b else 0)
+    return v / float(x.duration_min)
 
 
 def _halves_of(session, gk) -> list[dict]:
@@ -275,46 +356,131 @@ def _halves_of(session, gk) -> list[dict]:
         a, b = h.get('first_half'), h.get('second_half')
         if pid in gk or not (a and b and float(a.duration_min or 0) >= 30 and float(b.duration_min or 0) >= 30):
             continue
-        m1, m2 = float(a.total_distance_m or 0) / float(a.duration_min), float(b.total_distance_m or 0) / float(b.duration_min)
-        s1, s2 = float(a.hsr_distance_m or 0) / float(a.duration_min), float(b.hsr_distance_m or 0) / float(b.duration_min)
-        out.append({'player_id': pid, 'n': a.player.shirt_number, 'name': a.player.display_name, 'm1': m1, 'm2': m2, 's1': s1, 's2': s2,
-                    'drop': round((m2 / m1 - 1) * 100) if m1 else None, 'hdrop': round((s2 / s1 - 1) * 100) if s1 else None})
+        rates = {'dist': ('total_distance_m', None), 'hsr': ('hsr_distance_m', None), 'ad': ('accelerations', 'decelerations'),
+                 'pl': ('player_load', None)}
+        r1 = {k: _rate(a, *f) for k, f in rates.items()}
+        r2 = {k: _rate(b, *f) for k, f in rates.items()}
+        change = {k: round((r2[k] / r1[k] - 1) * 100) if r1[k] else None for k in HALF_METRICS}
+        out.append({'player_id': pid, 'n': a.player.shirt_number, 'name': a.player.display_name,
+                    'm1': r1['dist'], 'm2': r2['dist'], 's1': r1['hsr'], 's2': r2['hsr'], 'r1': r1, 'r2': r2,
+                    'change': change, 'drop': change['dist'], 'hdrop': change['hsr']})
     return out
 
 
 def _usual_half_change(session_ids, gk) -> dict:
-    """player → {'drop': [...], 'hdrop': [...]} from earlier matches; '__team__' → session → team drops."""
-    earlier = TrainingSession.objects.filter(pk__in=session_ids)
+    """player → metric → [changes] from earlier matches; '__team__' → session → team distance changes."""
     out = defaultdict(lambda: defaultdict(list))
     team_drops = defaultdict(list)
-    for s in earlier:
+    for s in TrainingSession.objects.filter(pk__in=session_ids):
         for h in _halves_of(s, gk):
+            for k, v in h['change'].items():
+                if v is not None:
+                    out[h['player_id']][k].append(v)
             if h['drop'] is not None:
-                out[h['player_id']]['drop'].append(h['drop'])
                 team_drops[s.pk].append(h['drop'])
-            if h['hdrop'] is not None:
-                out[h['player_id']]['hdrop'].append(h['hdrop'])
     result = dict(out)
     result['__team__'] = team_drops
     return result
 
 
-def judge_half(drop, hdrop, usual) -> dict:
+def judge_half(change: dict, usual: dict | None) -> dict:
     """
-    'worse' / 'usual' / 'better' than the player's own second-half habit; without 3+ earlier matches
-    fall back to plain thresholds ('no_history_drop' when he dropped more than 10% / HSR 20%).
+    Per measure: worse / better than his own usual change (margin = fixed points or his spread, whichever
+    is wider). Verdict: 'worse' when 2+ measures are worse; 'better' when 2+ are better and none worse;
+    otherwise 'usual'. Fewer than 3 earlier matches: plain thresholds, 'no_history_drop' when 2+ fell.
     """
     from statistics import pstdev
-    if not usual or len(usual.get('drop', [])) < HALF_MIN_MATCHES or drop is None:
-        dropped = (drop is not None and drop <= FALLBACK_DIST_DROP) or (hdrop is not None and hdrop <= FALLBACK_HSR_DROP)
-        return {'usual_drop': None, 'usual_hdrop': None, 'verdict': 'no_history_drop' if dropped else 'no_history'}
-    ud, uh = mean(usual['drop']), mean(usual['hdrop']) if usual.get('hdrop') else None
-    md = max(HALF_DIST_MARGIN, pstdev(usual['drop']))
-    mh = max(HALF_HSR_MARGIN, pstdev(usual['hdrop'])) if uh is not None and len(usual['hdrop']) > 1 else HALF_HSR_MARGIN
-    worse = drop <= ud - md or (uh is not None and hdrop is not None and hdrop <= uh - mh)
-    better = not worse and drop >= ud + md
-    return {'usual_drop': round(ud), 'usual_hdrop': round(uh) if uh is not None else None,
-            'verdict': 'worse' if worse else 'better' if better else 'usual'}
+    if not usual or len(usual.get('dist', [])) < HALF_MIN_MATCHES:
+        fell = [k for k in HALF_METRICS if change.get(k) is not None and change[k] <= HALF_FALLBACK[k]]
+        return {'usual': {}, 'flags': {k: 'worse' for k in fell},
+                'verdict': 'no_history_drop' if len(fell) >= HALF_AGREE else 'no_history'}
+    flags, typical = {}, {}
+    for k in HALF_METRICS:
+        hist = usual.get(k) or []
+        if change.get(k) is None or len(hist) < HALF_MIN_MATCHES:
+            continue
+        u = mean(hist)
+        typical[k] = round(u)
+        margin = max(HALF_MARGIN[k], pstdev(hist))
+        if change[k] <= u - margin:
+            flags[k] = 'worse'
+        elif change[k] >= u + margin:
+            flags[k] = 'better'
+    worse = sum(1 for v in flags.values() if v == 'worse')
+    better = sum(1 for v in flags.values() if v == 'better')
+    verdict = 'worse' if worse >= HALF_AGREE else 'better' if better >= HALF_AGREE and not worse else 'usual'
+    return {'usual': typical, 'flags': flags, 'verdict': verdict}
+
+
+# ---------- football part (IMPECT now, Wyscout later) ----------
+
+def football(team, session, match=None, gps: dict | None = None) -> dict | None:
+    """
+    Event data for this match: the provider's match on the same day where our players appear,
+    or an explicitly chosen one (demo). Team against opponent, our players (with their GPS beside),
+    our shots. None until the provider has delivered.
+    """
+    from collections import Counter
+    from football.models import Event, Match, PlayerMatchKpis
+    from providers.models import ExternalIdentity
+
+    from clubs.models import Player
+    ours = set(Player.objects.filter(current_team=team).values_list('pk', flat=True))
+    if match is None:
+        day = session.start.date()
+        match = (Match.objects.filter(kickoff__date=day, player_kpis__player_id__in=ours).distinct().first())
+    if match is None:
+        return None
+    rows = list(PlayerMatchKpis.objects.filter(match=match).select_related('player', 'team'))
+    mine = [r for r in rows if r.player_id in ours]
+    if not mine:
+        return None
+    our_side = Counter(r.team_id for r in mine).most_common(1)[0][0]
+    home = match.home_team_id == our_side
+    def total(team_id):
+        t = Counter()
+        for r in rows:
+            if r.team_id == team_id:
+                for k, v in (r.kpis or {}).items():
+                    if isinstance(v, (int, float)):
+                        t[k] += v
+        return t
+    def pack(t):
+        passes = t['SUCCESSFUL_PASSES'] + t['UNSUCCESSFUL_PASSES']
+        gd = t['WON_GROUND_DUELS'] + t['LOST_GROUND_DUELS']
+        ad = t['WON_AERIAL_DUELS'] + t['LOST_AERIAL_DUELS']
+        return {'xg': t['SHOT_XG'], 'shots': t['SHOT_AT_GOAL_NUMBER'], 'packing': t['BYPASSED_OPPONENTS'],
+                'pass_pct': round(t['SUCCESSFUL_PASSES'] / passes * 100) if passes else None,
+                'wins': t['BALL_WIN_NUMBER'], 'losses': t['BALL_LOSS_NUMBER'],
+                'ground_pct': round(t['WON_GROUND_DUELS'] / gd * 100) if gd else None,
+                'aerial_pct': round(t['WON_AERIAL_DUELS'] / ad * 100) if ad else None}
+    opp = match.away_team_id if home else match.home_team_id
+    per = defaultdict(lambda: {'sec': 0.0, 'k': Counter(), 'player': None})
+    for r in mine:
+        d = per[r.player_id]
+        d['sec'] += r.play_seconds
+        d['player'] = r.player
+        for k, v in (r.kpis or {}).items():
+            if isinstance(v, (int, float)):
+                d['k'][k] += v
+    players = []
+    for pid, d in per.items():
+        k, g = d['k'], (gps or {}).get(pid)
+        passes = k['SUCCESSFUL_PASSES'] + k['UNSUCCESSFUL_PASSES']
+        players.append({'n': d['player'].shirt_number, 'name': d['player'].display_name, 'min': round(d['sec'] / 60),
+                        'xg': k['SHOT_XG'], 'shots': k['SHOT_AT_GOAL_NUMBER'], 'packing': k['BYPASSED_OPPONENTS'],
+                        'pass_pct': round(k['SUCCESSFUL_PASSES'] / passes * 100) if passes else None,
+                        'wins': k['BALL_WIN_NUMBER'], 'losses': k['BALL_LOSS_NUMBER'],
+                        'dist': g['v']['dist'] if g else None, 'hsr': g['v']['hsr'] if g else None})
+    players.sort(key=lambda r: -r['min'])
+    shots = [{'x': e.x, 'y': e.y, 'xg': e.xg or 0.02, 'goal': e.outcome == 'success'}
+             for e in Event.objects.filter(match=match, team_id=our_side, event_type='shot') if e.x is not None]
+    demo = ExternalIdentity.objects.filter(object_id__in=[r.player_id for r in mine], method=ExternalIdentity.Method.DEMO).exists()
+    our_score, their_score = (match.home_score, match.away_score) if home else (match.away_score, match.home_score)
+    return {'match': match, 'provider': mine[0].provider, 'demo': demo,
+            'us': {'name': (match.home_team if home else match.away_team).name, 'score': our_score, **pack(total(our_side))},
+            'them': {'name': (match.away_team if home else match.home_team).name, 'score': their_score, **pack(total(opp))},
+            'players': players, 'shots': shots}
 
 
 SEASON_DAYS, LAST_N = 365, 5
@@ -467,7 +633,7 @@ def pdf(data: dict) -> bytes:
         story += [Spacer(1, 3), Paragraph(w('gk_note'), small)]
 
     # halves
-    story += [PageBreak(), Paragraph(w('halves'), h2), Spacer(1, 2), Paragraph(w('halves_hint2'), small), Spacer(1, 6)]
+    story += [PageBreak(), Paragraph(w('halves'), h2), Spacer(1, 2), Paragraph(w('halves_hint3'), small), Spacer(1, 6)]
     if data['halves']:
         hv = data['halves']
         d = Drawing(width, 150)
@@ -497,18 +663,22 @@ def pdf(data: dict) -> bytes:
             line += f" <font color='{GOOD}'>{w('better_list', names=', '.join(th['better']))}</font>"
         story += [d, Spacer(1, 4), Paragraph(line, base), Spacer(1, 6)]
         VCOL = {'worse': LOW, 'no_history_drop': OK_, 'usual': INK, 'no_history': MUTED, 'better': GOOD}
-        hb = [[Paragraph(x, ParagraphStyle('th2', parent=small, fontName='FDC-B', alignment=0 if j in (1, 8) else 2))
-               for j, x in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_usual'), w('c_hdrop'),
-                                      w('c_husual'), w('c_verdict')])]]
+        FCOL = {'worse': LOW, 'better': GOOD}
+        cols = [w('c_no'), w('c_player'), w('c_mmin'), w('c_hsrmin'), w('c_admin'), w('c_plmin'), w('c_verdict')]
+        hb = [[Paragraph(x, ParagraphStyle('th2', parent=small, fontName='FDC-B', alignment=0 if j in (1, 6) else 2)) for j, x in enumerate(cols)]]
+        def chg(h, k):
+            c = h['change'].get(k)
+            color = FCOL.get(h['flags'].get(k), INK if h['verdict'] not in ('no_history',) else MUTED)
+            txt = f"<font color='{color}'>{_signed(w, c)}</font>"
+            if k in h['usual']:
+                txt += f"<br/><font color='{MUTED}' size='6.5'>{w('usual_short', v=_signed(w, h['usual'][k]))}</font>"
+            return Paragraph(txt, right)
         for h in hv:
-            vc = VCOL[h['verdict']]
-            hb.append([Paragraph(str(h['n'] or ''), small), Paragraph(h['name'], bold), Paragraph(w.num(h['m1'], 1), right),
-                       Paragraph(w.num(h['m2'], 1), right), Paragraph(f"<font color='{vc}'>{_signed(w, h['drop'])}</font>", right),
-                       Paragraph(_signed(w, h['usual_drop']), ParagraphStyle('u', parent=right, textColor=C(MUTED))),
-                       Paragraph(f"<font color='{vc}'>{_signed(w, h['hdrop'])}</font>", right),
-                       Paragraph(_signed(w, h['usual_hdrop']), ParagraphStyle('u2', parent=right, textColor=C(MUTED))),
-                       Paragraph(f"<font color='{vc}'>{w('v_' + h['verdict'])}</font>", base)])
-        ht = Table(hb, colWidths=[width * x for x in (0.05, 0.22, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.19)], repeatRows=1)
+            hb.append([Paragraph(str(h['n'] or ''), small), Paragraph(h['name'], bold),
+                       Paragraph(f"{w.num(h['m1'], 0)} → {w.num(h['m2'], 0)}<br/>{chg(h, 'dist').text}", right),
+                       chg(h, 'hsr'), chg(h, 'ad'), chg(h, 'pl'),
+                       Paragraph(f"<font color='{VCOL[h['verdict']]}'>{w('v_' + h['verdict'])}</font>", base)])
+        ht = Table(hb, colWidths=[width * x for x in (0.05, 0.25, 0.15, 0.12, 0.13, 0.12, 0.18)], repeatRows=1)
         ht.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -1), 0.3, C(LINE)),
                                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
         story += [ht]
@@ -570,10 +740,76 @@ def pdf(data: dict) -> bytes:
                                  ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)] + st))
         story += [Spacer(1, 14), KeepTogether(block + [stt])]
 
-    story += [Spacer(1, 14), KeepTogether([Paragraph(w('football'), h2), Spacer(1, 4),
-              Table([[Paragraph(w('football_wait'), base)]], colWidths=[width],
-                    style=TableStyle([('BOX', (0, 0), (-1, -1), 0.6, C(LINE)), ('BACKGROUND', (0, 0), (-1, -1), C('#F6F7F9')),
-                                      ('TOPPADDING', (0, 0), (-1, -1), 8), ('BOTTOMPADDING', (0, 0), (-1, -1), 8)]))])]
+    fb = data['football']
+    if not fb:
+        story += [Spacer(1, 14), KeepTogether([Paragraph(w('football'), h2), Spacer(1, 4),
+                  Table([[Paragraph(w('football_wait'), base)]], colWidths=[width],
+                        style=TableStyle([('BOX', (0, 0), (-1, -1), 0.6, C(LINE)), ('BACKGROUND', (0, 0), (-1, -1), C('#F6F7F9')),
+                                          ('TOPPADDING', (0, 0), (-1, -1), 8), ('BOTTOMPADDING', (0, 0), (-1, -1), 8)]))])]
+    else:
+        m, us, them = fb['match'], fb['us'], fb['them']
+        story += [PageBreak(), Paragraph(w('football'), h2), Spacer(1, 2)]
+        if fb['demo']:
+            story += [Paragraph(w('fb_demo', m=f"{m.home_team.name} – {m.away_team.name}, {m.kickoff.date().strftime('%d.%m.%Y')}"),
+                                ParagraphStyle('demo', parent=small, textColor=C(ACCENT))), Spacer(1, 4)]
+        story += [Paragraph(f"{us['name']} <font color='{ACCENT}'>{us['score']}:{them['score']}</font> {them['name']}", h1), Spacer(1, 2),
+                  Paragraph(w('fb_source', p=fb['provider'].upper()), small), Spacer(1, 8)]
+        def f1(v, d=2):
+            return '—' if v is None else w.num(v, d)
+        def pc(v):
+            return '—' if v is None else f'{v}%'
+        lines = [(w('fb_xg'), f1(us['xg']), f1(them['xg'])), (w('fb_shots'), f1(us['shots'], 0), f1(them['shots'], 0)),
+                 (w('fb_packing'), f1(us['packing'], 0), f1(them['packing'], 0)), (w('fb_pass'), pc(us['pass_pct']), pc(them['pass_pct'])),
+                 (w('fb_wins'), f1(us['wins'], 0), f1(them['wins'], 0)), (w('fb_losses'), f1(us['losses'], 0), f1(them['losses'], 0)),
+                 (w('fb_ground'), pc(us['ground_pct']), pc(them['ground_pct'])), (w('fb_aerial'), pc(us['aerial_pct']), pc(them['aerial_pct']))]
+        cmp_ = Table([[Paragraph('', small), Paragraph(us['name'], ParagraphStyle('u', parent=bold, alignment=2)),
+                       Paragraph(them['name'], ParagraphStyle('t', parent=small, alignment=2))]] +
+                     [[Paragraph(l, base), Paragraph(a_, ParagraphStyle('u2', parent=bold, alignment=2)),
+                       Paragraph(b_, ParagraphStyle('t2', parent=base, alignment=2, textColor=C(MUTED)))] for l, a_, b_ in lines],
+                     colWidths=[width * 0.22, width * 0.12, width * 0.14])
+        cmp_.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -1), 0.3, C(LINE)),
+                                  ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+        # shot map: attacking half turned so the goal is at the top; size = xG, filled = goal
+        from reportlab.graphics.shapes import Circle, Line, Rect
+        pw = width * 0.48
+        k_ = pw / 68
+        ph = 52.5 * k_
+        sm = Drawing(pw, ph + 14)
+        X = lambda y: y * k_                                            # noqa: E731  across the pitch
+        Y = lambda x: 14 + (x - 52.5) * k_                              # noqa: E731  towards goal
+        white = C('#FFFFFF')
+        sm.add(Rect(0, 14, pw, ph, fillColor=C('#1F3A2B'), strokeColor=None))
+        for shape in (Rect(X(13.84), Y(88.5), 40.32 * k_, 16.5 * k_, fillColor=None, strokeColor=white, strokeWidth=0.6),
+                      Rect(X(24.84), Y(99.5), 18.32 * k_, 5.5 * k_, fillColor=None, strokeColor=white, strokeWidth=0.6),
+                      Rect(X(30.34), Y(105), 7.32 * k_, 1.2 * k_, fillColor=white, strokeColor=None),
+                      Circle(X(34), Y(94), 0.7, fillColor=white, strokeColor=None),
+                      Line(0, Y(104.9), pw, Y(104.9), strokeColor=white, strokeWidth=0.6)):
+            sm.add(shape)
+        for sh in sorted(fb['shots'], key=lambda q: q['goal']):
+            if sh['x'] < 52.5:
+                continue
+            r = 2 + 8 * min(1, sh['xg']) ** 0.5
+            sm.add(Circle(X(sh['y']), Y(sh['x']), r, fillColor=C(ACCENT) if sh['goal'] else None,
+                          strokeColor=C(ACCENT) if sh['goal'] else white, strokeWidth=0.8))
+        sm.add(String(0, 2, w('fb_shotmap', n=len(fb['shots']), g=sum(1 for q in fb['shots'] if q['goal'])), fontName='FDC', fontSize=7,
+                      fillColor=C(MUTED)))
+        top = Table([[cmp_, sm]], colWidths=[width * 0.5, width * 0.5])
+        top.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0)]))
+        story += [top, Spacer(1, 10), Paragraph(w('fb_players'), h2), Spacer(1, 2), Paragraph(w('fb_players_hint'), small), Spacer(1, 4)]
+        hd = [w('c_no'), w('c_player'), w('c_min'), w('fb_xg'), w('fb_shots'), w('fb_packing'), w('fb_pass_short'), w('fb_wins'), w('fb_losses'),
+              w('c_dist'), w('c_hsr')]
+        pb = [[Paragraph(x, ParagraphStyle('th4', parent=small, fontName='FDC-B', alignment=0 if j == 1 else 2)) for j, x in enumerate(hd)]]
+        for r in fb['players']:
+            pb.append([Paragraph(str(r['n'] or ''), small), Paragraph(r['name'], bold), Paragraph(f"{r['min']}′", right),
+                       Paragraph(f1(r['xg']), right), Paragraph(f1(r['shots'], 0), right), Paragraph(f1(r['packing'], 0), right),
+                       Paragraph(pc(r['pass_pct']), right), Paragraph(f1(r['wins'], 0), right), Paragraph(f1(r['losses'], 0), right),
+                       Paragraph(f1(r['dist'], 0), ParagraphStyle('g', parent=right, textColor=C(MUTED))),
+                       Paragraph(f1(r['hsr'], 0), ParagraphStyle('g2', parent=right, textColor=C(MUTED)))])
+        pt = Table(pb, colWidths=[width * x for x in (0.05, 0.19, 0.06, 0.07, 0.08, 0.09, 0.1, 0.09, 0.07, 0.1, 0.1)], repeatRows=1)
+        pt.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -1), 0.3, C(LINE)),
+                                ('LINEBEFORE', (9, 0), (9, -1), 0.6, C(LINE)), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                                ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+        story += [pt]
 
     def footer(canvas, doc):
         canvas.saveState()
@@ -618,12 +854,15 @@ def xlsx(data: dict) -> bytes:
             ws.cell(row=i, column=c, value=v)
     if data['halves']:
         hs = wb.create_sheet(w('halves')[:30])
-        for c, h in enumerate([w('c_no'), w('c_player'), w('c_h1'), w('c_h2'), w('c_drop'), w('c_usual'), w('c_hs1'), w('c_hs2'),
-                               w('c_hdrop'), w('c_husual'), w('c_verdict')], start=1):
+        head = [w('c_no'), w('c_player')] + [x for k in HALF_METRICS for x in (f"{w('m_' + k)} 1", f"{w('m_' + k)} 2", f"{w('m_' + k)} %",
+                                                                            f"{w('m_' + k)} {w('c_usual')}")] + [w('c_verdict')]
+        for c, h in enumerate(head, start=1):
             hs.cell(row=1, column=c, value=h).font = Font(bold=True)
         for i, h in enumerate(data['halves'], start=2):
-            for c, v in enumerate([h['n'], h['name'], round(h['m1'], 1), round(h['m2'], 1), h['drop'], h['usual_drop'], round(h['s1'], 1),
-                                   round(h['s2'], 1), h['hdrop'], h['usual_hdrop'], w('v_' + h['verdict'])], start=1):
+            vals = [h['n'], h['name']]
+            for k in HALF_METRICS:
+                vals += [round(h['r1'][k], 2), round(h['r2'][k], 2), h['change'][k], h['usual'].get(k)]
+            for c, v in enumerate(vals + [w('v_' + h['verdict'])], start=1):
                 hs.cell(row=i, column=c, value=v)
     if data['season']['rows']:
         ss = wb.create_sheet(w('season')[:30])

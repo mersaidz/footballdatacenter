@@ -23,9 +23,16 @@ from .texts import Words
 
 M = {
     'ru': {
+        'season': 'Сезон',
+        'season_count': 'Матчей за последние 12 месяцев: {n} (официальных {o}, товарищеских {f}).',
+        'usual_official': '«Обычный матч» считаем по официальным матчам.',
+        'usual_all': '«Обычный матч» считаем по всем матчам.',
+        'this_match': 'этот матч',
+        'official': 'официальные',
+        'friendlies': 'товарищеские',
+        'ranks': 'Этот матч среди {n}: дистанция {d}-я, HSR {h}-я, спринт {s}-я, рывки и торможения {a}-я.',
+        'last_n': 'Последние {n} матчей',
         'usual_val': 'обычно {v}',
-        'season': 'Все матчи',
-        'season_hint': 'Команда в каждом матче: средние значения игроков, сыгравших весь матч. Этот матч выделен, внизу — обычный матч (среднее по остальным).',
         'c_date': 'Дата',
         'c_match': 'Матч',
         'c_n90': 'Игроков 90′',
@@ -62,9 +69,16 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} км/ч',
     },
     'en': {
+        'season': 'Season',
+        'season_count': 'Matches in the last 12 months: {n} ({o} official, {f} friendlies).',
+        'usual_official': 'The usual match is taken from official matches.',
+        'usual_all': 'The usual match is taken from all matches.',
+        'this_match': 'this match',
+        'official': 'official',
+        'friendlies': 'friendlies',
+        'ranks': 'This match among {n}: distance #{d}, HSR #{h}, sprint #{s}, accelerations and decelerations #{a}.',
+        'last_n': 'Last {n} matches',
         'usual_val': 'usually {v}',
-        'season': 'All matches',
-        'season_hint': 'The team in each match: averages of the players who played the whole match. This match is highlighted; the usual match (average of the others) is at the bottom.',
         'c_date': 'Date',
         'c_match': 'Match',
         'c_n90': 'Players 90′',
@@ -101,9 +115,16 @@ M = {
         'source': 'GPS: Catapult OpenField', 'top_by': '{name}, {v} km/h',
     },
     'kk': {
+        'season': 'Маусым',
+        'season_count': 'Соңғы 12 айдағы матчтар: {n} (ресми {o}, жолдастық {f}).',
+        'usual_official': '«Әдеттегі матч» ресми матчтар бойынша есептеледі.',
+        'usual_all': '«Әдеттегі матч» барлық матчтар бойынша есептеледі.',
+        'this_match': 'бұл матч',
+        'official': 'ресми',
+        'friendlies': 'жолдастық',
+        'ranks': 'Бұл матч {n} ішінде: қашықтық {d}-орын, HSR {h}-орын, спринт {s}-орын, жылдамдату мен тежеу {a}-орын.',
+        'last_n': 'Соңғы {n} матч',
         'usual_val': 'әдетте {v}',
-        'season': 'Барлық матчтар',
-        'season_hint': 'Әр матчтағы команда: бүкіл матчты ойнаған ойыншылардың орташа мәндері. Бұл матч бөлектелген, төменде — әдеттегі матч (қалғандарының орташасы).',
         'c_date': 'Күні',
         'c_match': 'Матч',
         'c_n90': '90′ ойыншылар',
@@ -173,8 +194,8 @@ def build(team, session: TrainingSession, lang: str) -> dict:
     loads = list(PlayerLoad.objects.filter(training_session=session).select_related('player'))
     gk = perf.goalkeepers(team)
     # each player's usual match per 90, from earlier matches he played 45'+
-    earlier = PlayerLoad.objects.filter(training_session__team=team, training_session__session_type='match',
-                                        training_session__start__lt=session.start, duration_min__gte=perf.MATCH_REF_MIN)
+    usual_ids, usual_kind = usual_match_ids(team, session)
+    earlier = PlayerLoad.objects.filter(training_session_id__in=usual_ids, duration_min__gte=perf.MATCH_REF_MIN)
     usual = defaultdict(lambda: defaultdict(list))
     team_hist = defaultdict(lambda: defaultdict(list))         # session → metric → values of full-match outfielders
     for pl in earlier.select_related('training_session'):
@@ -208,12 +229,13 @@ def build(team, session: TrainingSession, lang: str) -> dict:
                        'usual': team_ref.get(k) if team_ref else None}
     for r in rows + keepers:                                       # his usual match per 90, for Excel and the season page
         r['usual90'] = ref.get(r['player_id'])
-    season = _season(team, session, gk)
+    season = _season(team, session, gk, usual_ids)
+    season['kind'] = usual_kind
     fastest = max((r for r in rows + keepers if r['vmax']), key=lambda r: r['vmax'], default=None)
 
     # halves: this match, then each player's usual second-half change from his earlier matches
     halves = [h for h in _halves_of(session, gk)]
-    usual = _usual_half_change(team, session, gk)
+    usual = _usual_half_change(usual_ids[:20], gk)
     for h in halves:
         u = usual.get(h['player_id'])
         h.update(judge_half(h['drop'], h['hdrop'], u))
@@ -260,9 +282,9 @@ def _halves_of(session, gk) -> list[dict]:
     return out
 
 
-def _usual_half_change(team, session, gk) -> dict:
+def _usual_half_change(session_ids, gk) -> dict:
     """player → {'drop': [...], 'hdrop': [...]} from earlier matches; '__team__' → session → team drops."""
-    earlier = TrainingSession.objects.filter(team=team, session_type='match', start__lt=session.start).order_by('-start')[:20]
+    earlier = TrainingSession.objects.filter(pk__in=session_ids)
     out = defaultdict(lambda: defaultdict(list))
     team_drops = defaultdict(list)
     for s in earlier:
@@ -295,13 +317,34 @@ def judge_half(drop, hdrop, usual) -> dict:
             'verdict': 'worse' if worse else 'better' if better else 'usual'}
 
 
-SEASON_MATCHES = 15
+SEASON_DAYS, LAST_N = 365, 5
+FRIENDLY_WORDS = ('friendly', 'товарищ', 'жолдастық', 'спарринг', 'sparring')
 
 
-def _season(team, session, gk) -> dict:
-    """Every match up to this one (last 15): team values per full-match outfielder, top speed, and the averages."""
-    matches = list(TrainingSession.objects.filter(team=team, session_type='match', start__lte=session.start)
-                   .order_by('-start')[:SEASON_MATCHES])[::-1]
+def is_friendly(session) -> bool:
+    return any(x in (session.name or '').lower() for x in FRIENDLY_WORDS)
+
+
+def usual_match_ids(team, session) -> tuple[list[int], str]:
+    """
+    Which earlier matches define "usual": an official match is compared with official matches
+    (friendlies run at another intensity) once there are 3+ of them; otherwise with every match.
+    """
+    from datetime import timedelta
+    earlier = list(TrainingSession.objects.filter(team=team, session_type='match', start__lt=session.start,
+                                                  start__gte=session.start - timedelta(SEASON_DAYS)).order_by('-start'))
+    if not is_friendly(session):
+        official = [m.pk for m in earlier if not is_friendly(m)]
+        if len(official) >= HALF_MIN_MATCHES:
+            return official, 'official'
+    return [m.pk for m in earlier], 'all'
+
+
+def _season(team, session, gk, usual_ids) -> dict:
+    """The season in one view: every match as a bar, this one's rank, the last five, the usual match."""
+    from datetime import timedelta
+    matches = list(TrainingSession.objects.filter(team=team, session_type='match', start__lte=session.start,
+                                                  start__gte=session.start - timedelta(SEASON_DAYS)).order_by('start'))
     per = defaultdict(lambda: defaultdict(list))
     top = defaultdict(float)
     for pl in PlayerLoad.objects.filter(training_session__in=matches):
@@ -316,12 +359,16 @@ def _season(team, session, gk) -> dict:
         if not d:
             continue
         rows.append({'id': m.pk, 'date': m.start.date(), 'name': m.name, 'n': len(d['dist']), 'current': m.pk == session.pk,
-                     **{k: mean(d[k]) for k in ('dist', 'hsr', 'spr', 'ad')}, 'top': top.get(m.pk) or None})
-    others = [r for r in rows if not r['current']]                 # "usual" never includes the match itself
-    avg = {k: mean(r[k] for r in others) for k in ('dist', 'hsr', 'spr', 'ad')} if others else {}
-    tops = [r['top'] for r in others if r['top']]
+                     'friendly': is_friendly(m), **{k: mean(d[k]) for k in ('dist', 'hsr', 'spr', 'ad')}, 'top': top.get(m.pk) or None})
+    usual_rows = [r for r in rows if r['id'] in set(usual_ids)]
+    avg = {k: mean(r[k] for r in usual_rows) for k in ('dist', 'hsr', 'spr', 'ad')} if usual_rows else {}
+    tops = [r['top'] for r in usual_rows if r['top']]
     avg['top'] = mean(tops) if tops else None
-    return {'rows': rows, 'avg': avg}
+    current = next((r for r in rows if r['current']), None)
+    pool = usual_rows + ([current] if current else [])
+    ranks = {k: 1 + sum(1 for r in pool if r[k] > current[k]) for k in ('dist', 'hsr', 'spr', 'ad')} if current else {}
+    return {'rows': rows, 'avg': avg, 'last': rows[-LAST_N:], 'ranks': ranks, 'pool': len(pool),
+            'official': sum(1 for r in rows if not r['friendly']), 'friendly': sum(1 for r in rows if r['friendly'])}
 
 
 def _signed(w, p):
@@ -470,10 +517,40 @@ def pdf(data: dict) -> bytes:
 
     sz = data['season']
     if len(sz['rows']) > 1:
+        block = [Paragraph(w('season'), h2), Spacer(1, 2),
+                 Paragraph(w('season_count', n=len(sz['rows']), o=sz['official'], f=sz['friendly']) + ' ' +
+                           w('usual_official' if sz['kind'] == 'official' else 'usual_all'), small), Spacer(1, 4)]
+        rows = sz['rows']
+        def season_chart(key, label):
+            dch = Drawing(width / 2 - 6, 110)
+            bc = VerticalBarChart()
+            bc.x, bc.y, bc.width, bc.height = 28, 14, width / 2 - 40, 78
+            bc.data = [[round(r[key]) for r in rows]]
+            bc.categoryAxis.categoryNames = ['' for _ in rows]
+            bc.categoryAxis.visibleTicks = 0
+            bc.valueAxis.labels.fontName = 'FDC'
+            bc.valueAxis.labels.fontSize = 6.5
+            bc.valueAxis.valueMin = 0
+            bc.bars.strokeColor = None
+            bc.barSpacing = 0
+            bc.groupSpacing = max(0.5, 4 - len(rows) / 12)
+            for i, r in enumerate(rows):
+                bc.bars[(0, i)].fillColor = C(ACCENT) if r['current'] else C('#D9DDE3') if r['friendly'] else C('#9AA3AF')
+            dch.add(bc)
+            dch.add(String(28, 100, label, fontName='FDC-B', fontSize=7.5, fillColor=C(INK)))
+            return dch
+        charts = Table([[season_chart('dist', w('k_dist')), season_chart('hsr', w('k_hsr'))]], colWidths=[width / 2] * 2)
+        charts.setStyle(TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+        legend = (f"<font color='{ACCENT}'>■</font> {w('this_match')}   <font color='#9AA3AF'>■</font> {w('official')}   "
+                  f"<font color='#C3C9D2'>■</font> {w('friendlies')}")
+        block += [charts, Paragraph(legend, small), Spacer(1, 4)]
+        if sz['ranks']:
+            rk = sz['ranks']
+            block += [Paragraph(w('ranks', n=sz['pool'], d=rk['dist'], h=rk['hsr'], s=rk['spr'], a=rk['ad']), base), Spacer(1, 6)]
         sh = [[Paragraph(x, ParagraphStyle('th3', parent=small, fontName='FDC-B', alignment=0 if j < 2 else 2))
-               for j, x in enumerate([w('c_date'), w('c_match'), w('c_n90'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_top')])]]
+               for j, x in enumerate([w('c_date'), w('last_n', n=len(sz['last'])), w('c_n90'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_top')])]]
         st = []
-        for i, m in enumerate(sz['rows'], start=1):
+        for i, m in enumerate(sz['last'], start=1):
             fn = bold if m['current'] else base
             rs = ParagraphStyle('rr', parent=fn, alignment=2)
             sh.append([Paragraph(m['date'].strftime('%d.%m'), fn), Paragraph(m['name'], fn), Paragraph(str(m['n']), rs),
@@ -482,14 +559,16 @@ def pdf(data: dict) -> bytes:
             if m['current']:
                 st.append(('BACKGROUND', (0, i), (-1, i), C('#FDEBDD')))
         a = sz['avg']
-        ab = ParagraphStyle('ab', parent=bold, alignment=2)
-        sh.append([Paragraph(w('avg'), bold), '', '', Paragraph(w.num(a['dist']), ab), Paragraph(w.num(a['hsr']), ab),
-                   Paragraph(w.num(a['spr']), ab), Paragraph(w.num(a['ad']), ab), Paragraph(w.num(a['top'], 1), ab)])
+        if a.get('dist'):
+            ab = ParagraphStyle('ab', parent=bold, alignment=2)
+            sh.append([Paragraph(w('avg'), bold), '', '', Paragraph(w.num(a['dist']), ab), Paragraph(w.num(a['hsr']), ab),
+                       Paragraph(w.num(a['spr']), ab), Paragraph(w.num(a['ad']), ab), Paragraph(w.num(a['top'], 1), ab)])
+            st += [('LINEABOVE', (0, -1), (-1, -1), 0.8, C(INK)), ('SPAN', (0, -1), (2, -1))]
         stt = Table(sh, colWidths=[width * x for x in (0.08, 0.32, 0.09, 0.1, 0.1, 0.1, 0.1, 0.11)], repeatRows=1)
         stt.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 0.8, C(INK)), ('LINEBELOW', (0, 1), (-1, -2), 0.3, C(LINE)),
-                                 ('LINEABOVE', (0, -1), (-1, -1), 0.8, C(INK)), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('SPAN', (0, -1), (2, -1)),
+                                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                  ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)] + st))
-        story += [Spacer(1, 14), Paragraph(w('season'), h2), Spacer(1, 2), Paragraph(w('season_hint'), small), Spacer(1, 4), stt]
+        story += [Spacer(1, 14), KeepTogether(block + [stt])]
 
     story += [Spacer(1, 14), KeepTogether([Paragraph(w('football'), h2), Spacer(1, 4),
               Table([[Paragraph(w('football_wait'), base)]], colWidths=[width],

@@ -261,3 +261,68 @@ def resolve_match(club: Club, provider: str, incoming: NormalizedMatch) -> tuple
     match = Match.objects.create(club=club, **fields)
     link(club, provider, EntityType.MATCH, incoming.external_id, match, method=Method.CREATED)
     return match, True
+
+
+# --- review: move a provider link to the right player -------------------------------
+
+class RelinkError(ValueError):
+    pass
+
+
+def _player_is_empty(player: Player) -> bool:
+    """No data and no provider links left: a duplicate that can go."""
+    if ExternalIdentity.objects.filter(
+            club=player.club, content_type=ContentType.objects.get_for_model(Player), object_id=player.pk).exists():
+        return False
+    related = ('appearances', 'events', 'loads', 'period_loads', 'availability', 'match_kpis',
+               'checkins', 'rpe_entries', 'wellness_links')
+    return not any(getattr(player, name).exists() for name in related)
+
+
+def relink_player(identity: ExternalIdentity, target: Player) -> Player | None:
+    """
+    "This IMPECT player is actually our Joao Martins": move the link and every row this
+    provider wrote for the old player to `target`. Returns the old player if it was left
+    empty and deleted (a duplicate created on import), else None.
+
+    Only this provider's rows move: the old player's GPS or wellness stays where it is.
+    """
+    from football.models import Event, MatchAppearance, PeriodLoad, PlayerLoad, PlayerMatchKpis
+
+    if identity.entity_type != EntityType.PLAYER:
+        raise RelinkError('only_players')
+    if target.club_id != identity.club_id:
+        raise RelinkError('other_club')
+    if identity.object_id == target.pk:
+        return None
+    player_ct = ContentType.objects.get_for_model(Player)
+    if ExternalIdentity.objects.filter(club=identity.club, provider=identity.provider, content_type=player_ct,
+                                       object_id=target.pk).exists():
+        raise RelinkError('target_has_provider')
+    source = Player.objects.get(pk=identity.object_id, club=identity.club)
+    provider = identity.provider
+
+    match_ids = set()
+    for model in (Event, PlayerLoad, PeriodLoad, PlayerMatchKpis):
+        rows = model.objects.filter(club=identity.club, player=source, provider=provider)
+        if model in (Event, PlayerLoad, PlayerMatchKpis):
+            match_ids |= set(rows.exclude(match=None).values_list('match_id', flat=True))
+        rows.update(player=target)
+    # Appearances carry no provider: move the ones in matches this provider covered.
+    for app in MatchAppearance.objects.filter(club=identity.club, player=source, match_id__in=match_ids):
+        if MatchAppearance.objects.filter(match_id=app.match_id, player=target).exists():
+            app.delete()  # target already listed in that match by another provider
+        else:
+            app.player = target
+            app.save(update_fields=['player'])
+
+    identity.object_id = target.pk
+    meta = dict(identity.external_meta or {})
+    meta.pop('possible_duplicates', None)
+    identity.external_meta = meta
+    identity.save()
+
+    if _player_is_empty(source):
+        source.delete()
+        return source
+    return None

@@ -6,7 +6,11 @@ import { LEVEL, State } from '../components/ui';
 
 export const posLabel = (p: string) => (p ? t(`pos_${p}` as never) : t('pos_none'));
 
-export default function Players() {
+const LINK_MANAGERS = ['sports_scientist', 'analyst', 'club_admin'];
+
+export default function Players({ role = '' }: { role?: string }) {
+  const canLink = LINK_MANAGERS.includes(role);
+  const src = useApi<{ to_review: number }>(canLink ? clubPath('identities/players/') : null);
   const [qtext, setQ] = useState('');
   const q = useApi<SquadStatus>(clubPath('squad-status/'));
   const list = (q.data?.players || [])
@@ -15,6 +19,11 @@ export default function Players() {
   return (
     <>
       <header className="top"><span>{t('nav_players')}</span><span className="grow" />
+        {canLink && (
+          <Link to="/players/sources" className="pill" style={src.data?.to_review ? { color: 'var(--accent-text)', borderColor: 'var(--accent)' } : undefined}>
+            {src.data?.to_review ? t('src_review_n', { v: src.data.to_review }) : t('src_link')}
+          </Link>
+        )}
         <input className="input" type="search" placeholder={t('search')} aria-label={t('search')} value={qtext} onChange={(e) => setQ(e.target.value)} />
       </header>
       <div className="page">

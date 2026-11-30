@@ -1,3 +1,4 @@
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -15,6 +16,7 @@ from core.services.audit import log_event
 from football.models import ActivityPeriod, Event, Match, PeriodRoleMapping, PlayerAvailability, PlayerLoad
 from football.services.loads import is_match_context, recompute_loads
 from providers.models import ExternalIdentity
+from providers.services.identity import RelinkError, relink_player
 
 from . import serializers as s
 from .permissions import ClubScopedMixin, HasClubCapability
@@ -223,6 +225,8 @@ class ExternalIdentityViewSet(ClubScopedMixin, viewsets.ReadOnlyModelViewSet):
     GET  ?status=suggested          — what an analyst needs to check
     POST {id}/confirm/              — "yes, same player"
     POST {id}/reject/               — "no, different player": a new Player is created and relinked
+    POST {id}/relink/ {player_id}   — "it is this player of ours": link and this provider's rows move there
+    GET  players/                   — every player with the IDs he has in each system
     """
     permission_classes = (HasClubCapability,)
     serializer_class = s.ExternalIdentitySerializer
@@ -283,6 +287,55 @@ class ExternalIdentityViewSet(ClubScopedMixin, viewsets.ReadOnlyModelViewSet):
                   provider=identity.provider,
                   extra_info={'identity_id': identity.pk, 'old_player': old_target, 'new_player': new_player.pk})
         return Response(self.get_serializer(identity).data, status=status.HTTP_200_OK)
+
+
+    @action(detail=True, methods=['post'])
+    def relink(self, request, club_id=None, pk=None):
+        identity = self.get_object()
+        target = get_object_or_404(Player, pk=request.data.get('player_id'), club=self.club)
+        old_target = identity.object_id
+        with transaction.atomic():
+            try:
+                removed = relink_player(identity, target)
+            except RelinkError as e:
+                raise ValidationError({
+                    'target_has_provider': _('This player already has an ID from this system.'),
+                    'only_players': _('Only player links can be moved.'),
+                }.get(str(e), str(e)))
+            self._review(identity)
+            identity.method = ExternalIdentity.Method.MANUAL
+            identity.save()
+        log_event(action=AuditLog.Action.IDENTITY_CONFIRMED, request=request, club=self.club,
+                  provider=identity.provider,
+                  extra_info={'identity_id': identity.pk, 'op': 'relink', 'old_player': old_target,
+                              'new_player': target.pk, 'old_player_deleted': removed is not None})
+        return Response(self.get_serializer(identity).data)
+
+    @action(detail=False, methods=['get'])
+    def players(self, request, club_id=None):
+        player_ct = ContentType.objects.get_for_model(Player)
+        links: dict[int, list] = {}
+        for ident in ExternalIdentity.objects.filter(club=self.club, entity_type='player', content_type=player_ct):
+            links.setdefault(ident.object_id, []).append({
+                'id': ident.id, 'provider': ident.provider, 'external_id': ident.external_id,
+                'external_name': ident.external_name, 'status': ident.status, 'method': ident.method,
+                'confidence': float(ident.confidence),
+                'date_of_birth': (ident.external_meta or {}).get('date_of_birth'),
+                'possible_duplicates': (ident.external_meta or {}).get('possible_duplicates', []),
+            })
+        rows = [{
+            'player_id': p.pk, 'name': p.known_name or p.full_name, 'full_name': p.full_name,
+            'shirt_number': p.shirt_number, 'date_of_birth': p.date_of_birth,
+            'links': sorted(links.get(p.pk, []), key=lambda x: x['provider']),
+        } for p in Player.objects.filter(club=self.club).filter(
+            # Our squads only (opponents from match data are players too), plus anyone a doubtful link points at.
+            Q(current_team__is_own=True) | Q(current_team=None)
+            | Q(pk__in=[pid for pid, ls in links.items() if any(ln['status'] == 'suggested' for ln in ls)])
+        )]
+        rows.sort(key=lambda r: (r['shirt_number'] is None, r['shirt_number'] or 0, r['name']))
+        providers = sorted({ln['provider'] for r in rows for ln in r['links']})
+        return Response({'providers': providers, 'players': rows,
+                         'to_review': sum(ln['status'] == 'suggested' for r in rows for ln in r['links'])})
 
 
 class ActivityPeriodViewSet(ClubScopedMixin, viewsets.ReadOnlyModelViewSet):

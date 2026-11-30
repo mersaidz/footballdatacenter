@@ -11,6 +11,7 @@ import Today from './pages/Today';
 import Sessions from './pages/Sessions';
 import SessionDetail from './pages/SessionDetail';
 import Microcycle from './pages/Microcycle';
+import PlayerSources from './pages/PlayerSources';
 import Players from './pages/Players';
 import PlayerProfile from './pages/PlayerProfile';
 import Settings from './pages/Settings';
@@ -126,7 +127,8 @@ function Shell() {
           <Route path="/sessions" element={<Sessions />} />
           <Route path="/sessions/:id" element={<SessionDetail />} />
           <Route path="/week" element={<Microcycle />} />
-          <Route path="/players" element={<Players />} />
+          <Route path="/players" element={<Players role={club.role} />} />
+          <Route path="/players/sources" element={<PlayerSources />} />
           <Route path="/players/:id" element={<PlayerProfile />} />
           <Route path="/wellness" element={<Wellness />} />
           <Route path="/settings" element={<Settings role={club.role} />} />

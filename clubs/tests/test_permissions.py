@@ -13,7 +13,7 @@ EXPECTED = {
     R.HEAD_COACH:          (True,  True,  True,  False,  False,   False, False, False, False,  False, False),
     R.ASSISTANT_COACH:     (True,  True,  True,  False,  False,   False, False, False, False,  False, False),
     R.ANALYST:             (True,  True,  True,  False,  False,   True,  False, False, True,   True, False),
-    R.SPORTS_SCIENTIST:    (True,  True,  True,  False,  False,   False, False, False, True,   True, True),
+    R.SPORTS_SCIENTIST:    (True,  True,  True,  False,  False,   True,  False, False, True,   True, True),
     R.PHYSIO:              (True,  True,  True,  True,   True,    False, False, False, False,  False, True),
     R.DOCTOR:              (True,  True,  True,  True,   True,    False, False, False, False,  False, True),
     R.SCOUT:               (True,  False, False, False,  False,   False, False, False, False,  False, False),

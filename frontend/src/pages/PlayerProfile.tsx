@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, api, clubPath, MetricSetItem, SessionDetail, SquadStatus, useApi } from '../api';
-import { day, num, t } from '../i18n';
+import { day, num, setThresholds, t, threshold } from '../i18n';
 import { acwrColor, Bars, CAT_COLOR, LEVEL, LineChart, State } from '../components/ui';
 import { posLabel } from './Players';
 import { reasonText } from './Today';
@@ -17,6 +17,7 @@ interface History {
   md_profile: { md: string; sessions: number; dist: number | null; hsr: number | null; spr: number | null; acc: number | null }[];
   match_log: { session_id: number; date: string; name: string; minutes: number; distance: number; hsr: number; sprint: number; distance_p90: number | null; vmax: number | null }[];
   reference: Record<string, number>;
+  thresholds?: Record<string, number>;
   totals: { sessions: number; matches: number; match_minutes: number; top_speed: number | null; flagged: number };
 }
 type Shot = { x: number; y: number; xg: number; goal: boolean; match_id: number };
@@ -202,6 +203,7 @@ export default function PlayerProfile() {
   }, [id]);
   const w = usePlayerWellness(id);
   const h = q.data;
+  setThresholds(h?.thresholds);
   const p = h?.player;
   const sleep = w.data?.latest?.sleep_hours != null && w.data.latest.sleep_quality ? w.data.latest : null;
   const st = useMemo(() => status.data?.players.find((x) => String(x.player_id) === id), [status.data, id]);
@@ -263,7 +265,7 @@ export default function PlayerProfile() {
                       ...(st?.acwr_accdec != null ? [[t('col_acwr_acc'), num(st.acwr_accdec, 2)]] : []),
                       ...(st?.max_speed ? [[t('vmax_exposure'), t('days_ago', { n: st.max_speed.days }), t('vmax_top', { v: num(st.max_speed.top, 1) })]] : [])].map(([l, v, hint]) => (
                       <div key={l}><span className="small muted">{l}</span><b className="num" style={{ display: 'block', fontSize: 16, fontWeight: 600,
-                        color: l === t('vmax_exposure') && (st?.max_speed?.days ?? 0) >= 7 ? 'var(--amber)' : undefined }}>{v}</b>
+                        color: l === t('vmax_exposure') && (st?.max_speed?.days ?? 0) >= threshold('vmax_days') ? 'var(--amber)' : undefined }}>{v}</b>
                         {hint && <span className="small faint">{hint}</span>}</div>
                     ))}
                   </div>
@@ -283,7 +285,7 @@ export default function PlayerProfile() {
                   <span><span className="dot" style={{ background: '#5fd0e0' }} /> {t('m_dist')} {num(last(h.acwr_distance), 2)}</span>
                   {h.acwr_hsr && <span><span className="dot" style={{ background: '#a78bfa' }} /> HSR {num(last(h.acwr_hsr), 2)}</span>}
                   <span>{t('acwr_band')}</span></span></div>
-                <LineChart ariaLabel={t('acwr_chart')} labels={h.days.map((d) => day(d.date))} max={2.5} band={[0.8, 1.3]} threshold={1.5}
+                <LineChart ariaLabel={t('acwr_chart')} labels={h.days.map((d) => day(d.date))} max={2.5} band={[threshold('build_below'), threshold('hold_above')]} threshold={threshold('reduce_above')}
                   series={[...(h.acwr_hsr ? [{ values: h.acwr_hsr, color: '#a78bfa' }] : []), { values: h.acwr_distance, color: '#5fd0e0', width: 2.5 }]} />
               </section>
               <section className="card">

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { clubPath, download, Reason, SquadStatus, useApi } from '../api';
 import { DEMO } from '../demo';
 
-import { day, getLang, num, t } from '../i18n';
+import { day, getLang, num, setThresholds, t } from '../i18n';
 import { Gauge, Icon, ICONS, InfoTip, LEVEL, LevelBadge, State } from '../components/ui';
 import { FeelBadge } from './Wellness';
 
@@ -39,6 +39,7 @@ export default function Today() {
   const nav = useNavigate();
   const q = useApi<SquadStatus>(clubPath(`squad-status/${date ? `?date=${date}` : ''}`), [date]);
   const s = q.data;
+  setThresholds(s?.thresholds);
   const counts = { reduce: 0, hold: 0, build: 0, plan: 0, out: 0 };
   s?.players.forEach((p) => { counts[p.level] += 1; });
   const rows = (s?.players || []).filter((p) => filter === 'all' || p.level === filter);

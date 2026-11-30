@@ -5,6 +5,20 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    th_title: 'Пороги статуса',
+    th_sub: 'Когда платформа предлагает снизить нагрузку, держать уровень или догрузить. Меняйте, если штаб договорился о других значениях.',
+    th_reduce_above: 'Снизить нагрузку, если ACWR выше',
+    th_hold_above: 'Не наращивать, если ACWR выше',
+    th_build_below: 'Догрузить, если ACWR дистанции ниже',
+    th_build_hsr_below: 'Догрузить, если ACWR HSR ниже',
+    th_vmax_pct: 'Бег близко к макс. скорости: % от личной Vmax',
+    th_vmax_days: '…не реже чем раз в столько дней',
+    th_no_session_days: 'Догрузить после стольких дней без тренировок',
+    th_returning_days: 'Сколько дней игрок «возвращается» после травмы',
+    th_default: 'по умолчанию {v}',
+    th_reset: 'Вернуть всё по умолчанию',
+    th_note: 'Пороги ACWR действуют и для ускорений с торможениями, и для нырков вратарей. Зоны скорости (HSR, спринт) и порог ускорений берутся из настроек OpenField клуба. Новые значения сразу видны на всех экранах и в отчётах, в том числе за прошлые дни.',
+    th_changed: 'изменено',
     src_title: 'Игроки в системах',
     src_sub: 'У одного игрока разные ID в OpenField, IMPECT и Wyscout. Здесь видно, что с чем связано, и можно поправить.',
     src_link: 'Связи с системами',
@@ -37,7 +51,7 @@ const D = {
     r_acwr_accdec_high: 'Рывков и торможений в {v} раза больше привычного',
     r_acwr_accdec_rising: 'Рывков и торможений быстро становится больше',
     col_acwr_acc: 'ACWR ускор./торм.',
-    accdec_rules: ' Ускорения и торможения (от 3 м/с²) считаются так же: выше 1,5 — снизить, 1,3–1,5 — не наращивать.',
+    accdec_rules: ' Ускорения и торможения (от 3 м/с²) считаются так же: выше {r} — снизить, {h}–{r} — не наращивать.',
     download_pdf: 'PDF',
     download_xlsx: 'Excel',
     download_hint: 'Скачать статус дня',
@@ -50,8 +64,8 @@ const D = {
     gk_group: 'Вратари',
     gk_group_hint: 'отдельно, с тренером вратарей',
     gk_rules: ' Вратари: вместо дистанции — PlayerLoad, вместо HSR — нагрузка нырков (если клуб её отслеживает).',
-    r_no_max_speed: 'Не бегал на 90% своей макс. скорости {v} дн.: добавить спринт',
-    vmax_exposure: 'Бег на 90% Vmax',
+    r_no_max_speed: 'Не бегал на {vp}% своей макс. скорости {v} дн.: добавить спринт',
+    vmax_exposure: 'Бег на {vp}% Vmax',
     days_ago: '{n} дн. назад',
     vmax_top: 'Его максимум {v} км/ч',
     il_week: 'Нагрузка за 7 дней',
@@ -186,7 +200,7 @@ const D = {
     press_none: 'без давления', press_light: 'лёгкое давление', press_medium: 'среднее давление', press_strong: 'сильное давление', press_scale: 'давление {v}/100', opp_LESS_THAN_ONE_METER: 'соперник ближе 1 м', opp_ONE_METER: 'соперник в 1 м', opp_TWO_METERS: 'соперник в 2 м', opp_THREE_METERS: 'соперник в 3 м', opp_FOUR_METERS: 'соперник в 4 м', opp_MORE_THAN_FOUR_METERS: 'соперник дальше 4 м', press_hint: 'Давление (IMPECT, 0–100) — насколько близко и активно соперник мешал в момент удара: 0 — никого рядом, 100 — плотный прессинг.',
     layer_shots: 'Удары', layer_carries: 'Ведения', layer_passes: 'Передачи вперёд', layer_heat: 'Зоны действий', whole_season: 'Весь сезон', goal_word: 'Гол', no_goal: 'Без гола', under_pressure: 'под давлением', gained: '+{m} м к воротам', bypassed_n: 'обыграно соперников: {n}', xg_per_shot: 'xG за удар', avg_gain: 'в среднем', actions_n: 'действий: {n}', leg_pass: 'Прогрессивная передача (10 м+)', map_hint: 'Наведите на удар или стрелку — покажем минуту и матч. Нажмите на матч в таблице ниже, и карта покажет только его.', shot_CLOSE_RANGE_SHOT: 'с близкой дистанции', shot_MID_RANGE_SHOT: 'со средней дистанции', shot_LONG_RANGE_SHOT: 'издалека', shot_HEADER: 'головой', shot_ONE_VS_ONE_AGAINST_GK: 'один на один', body_FOOT_LEFT: 'левой', body_FOOT_RIGHT: 'правой', body_HEAD: 'головой', xg_size: 'Размер — xG', heat_hint: 'Доля его действий с мячом в каждой зоне', show_all: 'Показать весь сезон',
     recovery: 'Восстановление',
-    lvl_reduce: 'Снизить нагрузку', lvl_hold: 'Не наращивать', lvl_build: 'Догрузить', lvl_plan: 'По плану', hint_reduce: 'Скачок нагрузки, повышенный риск травмы', hint_hold: 'Нагрузка растёт быстро, держать уровень', hint_build: 'Недогружен или возвращается', hint_plan: 'Всё в норме', r_acwr_hsr_rising: 'Скоростного бега больше привычного', md1_groups: 'Тренировка после матча (MD+1)', md1_hint: 'Кто сколько сыграл в {m} — такую тренировку и проводим', recovery_group: 'Восстановительная', topup_group: 'Компенсаторная', played60: 'сыграли 60′+', under60: 'сыграли меньше 60′', status_rules: 'Снизить нагрузку — ACWR выше 1,5. Не наращивать — 1,3–1,5. Догрузить — ниже 0,8, HSR ниже 0,6 или 3+ дня без сессий. ACWR — нагрузка 7 дней к 28 (EWMA).',
+    lvl_reduce: 'Снизить нагрузку', lvl_hold: 'Не наращивать', lvl_build: 'Догрузить', lvl_plan: 'По плану', hint_reduce: 'Скачок нагрузки, повышенный риск травмы', hint_hold: 'Нагрузка растёт быстро, держать уровень', hint_build: 'Недогружен или возвращается', hint_plan: 'Всё в норме', r_acwr_hsr_rising: 'Скоростного бега больше привычного', md1_groups: 'Тренировка после матча (MD+1)', md1_hint: 'Кто сколько сыграл в {m} — такую тренировку и проводим', recovery_group: 'Восстановительная', topup_group: 'Компенсаторная', played60: 'сыграли 60′+', under60: 'сыграли меньше 60′', status_rules: 'Снизить нагрузку — ACWR выше {r}. Не наращивать — {h}–{r}. Догрузить — ниже {b}, HSR ниже {bh} или {n}+ дня без сессий. ACWR — нагрузка 7 дней к 28 (EWMA).',
     tab_overview: 'Обзор', sig_hrv: 'HRV', sig_sleep: 'Сон', sig_avail: 'Доступность', not_connected: 'Не подключено', available: 'Доступен', no_injury: 'Открытых травм нет', st_unavailable: 'Недоступен', st_modified: 'Облегчённая тренировка', this_week: 'Эта неделя', last_match_phys: 'Последний матч · физика', latest_ball: 'Последний матч · с мячом', rank_in_squad: '{r} из {n} в составе', not_measured: 'Не измерялось', minutes_on_pitch: 'минут на поле', leg_avg: 'Средняя позиция', leg_goal: 'Гол', leg_shot: 'Удар (размер — xG)', leg_carry: 'Прогрессивное ведение (10 м+)', attack_lr: 'Атака слева направо', checkin: 'Утренний опросник', recovery_soon: 'HRV, пульс покоя и сон из Whoop / Oura появятся после подключения.', checkin_soon: 'Ответы игроков (сон, энергия, болезненность, стресс, настроение) и RPE после сессии появятся после подключения приложения игрока.', packing_note: 'соперников обыграно', carry_note: 'метров к воротам', losses_note: 'потери мяча', prog_carries: 'Прогрессивные ведения', xg_note: '{s} ударов, {g} голов', no_match_data: 'Нет данных о матчах', source_real: 'OpenField · реальные', 
     brand_sub: 'Платформа данных клуба', nav_today: 'Сегодня', nav_sessions: 'Сессии', nav_week: 'Микроцикл', nav_players: 'Игроки',
     nav_settings: 'Настройки', logout: 'Выйти', loading: 'Загрузка…', error: 'Не удалось загрузить', retry: 'Повторить', empty: 'Пока пусто',
@@ -221,7 +235,7 @@ const D = {
     pos_DM: 'Опорный полузащитник', pos_CM: 'Центральный полузащитник', pos_AM: 'Атакующий полузащитник', pos_W: 'Вингер',
     pos_CF: 'Нападающий', pos_none: 'Позиция не указана', foot_left: 'Левая нога', foot_right: 'Правая нога', foot_both: 'Обе ноги',
     tab_load: 'Нагрузка', tab_football: 'Футбол', tab_wellness: 'Самочувствие',
-    acwr_chart: 'ACWR (EWMA 7/28)', acwr_band: 'Зелёная зона 0,8–1,3 · красная линия 1,5', daily_distance: 'Дистанция по дням',
+    acwr_chart: 'ACWR (EWMA 7/28)', acwr_band: 'Зелёная зона {b}–{h} · красная линия {r}', daily_distance: 'Дистанция по дням',
     match_day: 'Матч', md_profile: 'Профиль по MD-дням', md_profile_hint: 'Средняя тренировка в % от его требований матча',
     match_log: 'Матчи', sessions_n: 'Сессии', matches_n: 'Матчи', match_minutes: 'Минут в матчах', top_speed: 'Макс. скорость',
     gps_flagged: 'Всплесков GPS', match_demand: 'Требования матча (на 90)', col_date: 'Дата', col_session: 'Сессия', col_min: 'Мин',
@@ -239,6 +253,20 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    th_title: 'Status thresholds',
+    th_sub: 'When the platform suggests reducing load, holding it or building up. Change them if the staff agreed on other values.',
+    th_reduce_above: 'Reduce load when ACWR is above',
+    th_hold_above: 'Hold load when ACWR is above',
+    th_build_below: 'Build up when distance ACWR is below',
+    th_build_hsr_below: 'Build up when HSR ACWR is below',
+    th_vmax_pct: 'Running near top speed: % of own Vmax',
+    th_vmax_days: '…at least once in this many days',
+    th_no_session_days: 'Build up after this many days without a session',
+    th_returning_days: 'Days a player is “returning” after an injury',
+    th_default: 'default {v}',
+    th_reset: 'Reset all to default',
+    th_note: 'The ACWR thresholds also apply to accelerations and decelerations and to keepers’ dives. Speed zones (HSR, sprint) and the acceleration threshold come from the club’s OpenField settings. New values show at once on every screen and in reports, past days included.',
+    th_changed: 'changed',
     src_title: 'Players across systems',
     src_sub: 'One player has different IDs in OpenField, IMPECT and Wyscout. See what is linked to what, and fix it.',
     src_link: 'Links to systems',
@@ -271,7 +299,7 @@ const D = {
     r_acwr_accdec_high: 'Accelerations and decelerations {v}× his usual',
     r_acwr_accdec_rising: 'Accelerations and decelerations rising fast',
     col_acwr_acc: 'ACWR acc/dec',
-    accdec_rules: ' Accelerations and decelerations (from 3 m/s²) work the same way: above 1.5 reduce, 1.3–1.5 hold.',
+    accdec_rules: ' Accelerations and decelerations (from 3 m/s²) work the same way: above {r} reduce, {h}–{r} hold.',
     download_pdf: 'PDF',
     download_xlsx: 'Excel',
     download_hint: 'Download the day status',
@@ -284,8 +312,8 @@ const D = {
     gk_group: 'Goalkeepers',
     gk_group_hint: 'separately, with the goalkeeper coach',
     gk_rules: ' Keepers: PlayerLoad instead of distance, dive load instead of HSR (if the club tracks it).',
-    r_no_max_speed: 'No run at 90% of his top speed for {v} days: add a sprint',
-    vmax_exposure: 'Run at 90% Vmax',
+    r_no_max_speed: 'No run at {vp}% of his top speed for {v} days: add a sprint',
+    vmax_exposure: 'Run at {vp}% Vmax',
     days_ago: '{n} days ago',
     vmax_top: 'His top {v} km/h',
     il_week: 'Load, 7 days',
@@ -420,7 +448,7 @@ const D = {
     press_none: 'no pressure', press_light: 'light pressure', press_medium: 'medium pressure', press_strong: 'strong pressure', press_scale: 'pressure {v}/100', opp_LESS_THAN_ONE_METER: 'opponent within 1 m', opp_ONE_METER: 'opponent at 1 m', opp_TWO_METERS: 'opponent at 2 m', opp_THREE_METERS: 'opponent at 3 m', opp_FOUR_METERS: 'opponent at 4 m', opp_MORE_THAN_FOUR_METERS: 'opponent 4 m+ away', press_hint: 'Pressure (IMPECT, 0–100): how close and active the nearest opponent was at the moment of the shot. 0 = nobody near, 100 = tight press.',
     layer_shots: 'Shots', layer_carries: 'Carries', layer_passes: 'Forward passes', layer_heat: 'Action zones', whole_season: 'Whole season', goal_word: 'Goal', no_goal: 'No goal', under_pressure: 'under pressure', gained: '+{m} m towards goal', bypassed_n: 'opponents bypassed: {n}', xg_per_shot: 'xG per shot', avg_gain: 'on average', actions_n: '{n} actions', leg_pass: 'Progressive pass (10 m+)', map_hint: 'Hover a shot or an arrow to see the minute and match. Click a match in the table below to show only that match.', shot_CLOSE_RANGE_SHOT: 'close range', shot_MID_RANGE_SHOT: 'mid range', shot_LONG_RANGE_SHOT: 'long range', shot_HEADER: 'header', shot_ONE_VS_ONE_AGAINST_GK: 'one-on-one', body_FOOT_LEFT: 'left foot', body_FOOT_RIGHT: 'right foot', body_HEAD: 'head', xg_size: 'Size = xG', heat_hint: 'Share of his on-ball actions in each zone', show_all: 'Show the whole season',
     recovery: 'Recovery',
-    lvl_reduce: 'Reduce load', lvl_hold: 'Hold load', lvl_build: 'Build up', lvl_plan: 'As planned', hint_reduce: 'Load spike, higher injury risk', hint_hold: 'Rising fast, keep the level', hint_build: 'Under-loaded or returning', hint_plan: 'All in range', r_acwr_hsr_rising: 'More high-speed running than usual', md1_groups: 'Session after the match (MD+1)', md1_hint: 'What each player does follows his minutes in {m}', recovery_group: 'Recovery', topup_group: 'Compensatory', played60: 'played 60′+', under60: 'played under 60′', status_rules: 'Reduce load: ACWR above 1.5. Hold load: 1.3–1.5. Build up: below 0.8, HSR below 0.6 or 3+ days without a session. ACWR = 7 vs 28 days (EWMA).',
+    lvl_reduce: 'Reduce load', lvl_hold: 'Hold load', lvl_build: 'Build up', lvl_plan: 'As planned', hint_reduce: 'Load spike, higher injury risk', hint_hold: 'Rising fast, keep the level', hint_build: 'Under-loaded or returning', hint_plan: 'All in range', r_acwr_hsr_rising: 'More high-speed running than usual', md1_groups: 'Session after the match (MD+1)', md1_hint: 'What each player does follows his minutes in {m}', recovery_group: 'Recovery', topup_group: 'Compensatory', played60: 'played 60′+', under60: 'played under 60′', status_rules: 'Reduce load: ACWR above {r}. Hold load: {h}–{r}. Build up: below {b}, HSR below {bh} or {n}+ days without a session. ACWR = 7 vs 28 days (EWMA).',
     tab_overview: 'Overview', sig_hrv: 'HRV', sig_sleep: 'Sleep', sig_avail: 'Availability', not_connected: 'Not connected', available: 'Available', no_injury: 'No open injury', st_unavailable: 'Unavailable', st_modified: 'Modified training', this_week: 'This week', last_match_phys: 'Last match · physical', latest_ball: 'Latest match · on the ball', rank_in_squad: '{r} of {n} in the squad', not_measured: 'Not measured', minutes_on_pitch: 'minutes on the pitch', leg_avg: 'Average position', leg_goal: 'Goal', leg_shot: 'Shot (size = xG)', leg_carry: 'Progressive carry (10 m+)', attack_lr: 'Attacking left to right', checkin: 'Morning check-in', recovery_soon: 'HRV, resting heart rate and sleep from Whoop / Oura appear once connected.', checkin_soon: 'Player answers (sleep, energy, soreness, stress, mood) and session RPE appear once the player app is connected.', packing_note: 'opponents bypassed', carry_note: 'metres towards goal', losses_note: 'turnovers', prog_carries: 'Progressive carries', xg_note: '{s} shots, {g} goals', no_match_data: 'No match data', source_real: 'OpenField · real', 
     brand_sub: 'Club data platform', nav_today: 'Today', nav_sessions: 'Sessions', nav_week: 'Microcycle', nav_players: 'Players',
     nav_settings: 'Settings', logout: 'Log out', loading: 'Loading…', error: 'Could not load', retry: 'Retry', empty: 'Nothing here yet',
@@ -450,7 +478,7 @@ const D = {
     pos_DM: 'Defensive midfielder', pos_CM: 'Central midfielder', pos_AM: 'Attacking midfielder', pos_W: 'Winger',
     pos_CF: 'Centre-forward', pos_none: 'Position not set', foot_left: 'Left foot', foot_right: 'Right foot', foot_both: 'Both feet',
     tab_load: 'Load', tab_football: 'Football', tab_wellness: 'Wellness',
-    acwr_chart: 'ACWR (EWMA 7/28)', acwr_band: 'Green zone 0.8–1.3 · red line 1.5', daily_distance: 'Daily distance',
+    acwr_chart: 'ACWR (EWMA 7/28)', acwr_band: 'Green zone {b}–{h} · red line {r}', daily_distance: 'Daily distance',
     match_day: 'Match', md_profile: 'Match-day profile', md_profile_hint: 'Average session as % of his match demand',
     match_log: 'Matches', sessions_n: 'Sessions', matches_n: 'Matches', match_minutes: 'Match minutes', top_speed: 'Top speed',
     gps_flagged: 'GPS spikes', match_demand: 'Match demand (per 90)', col_date: 'Date', col_session: 'Session', col_min: 'Min',
@@ -467,6 +495,20 @@ const D = {
     installed: 'installed', choose_metrics: 'Pick up to 12 metrics', role: 'Role', club: 'Club', cancel: 'Cancel',
   },
   kk: {
+    th_title: 'Мәртебе шектері',
+    th_sub: 'Платформа қашан жүктемені азайтуды, сақтауды немесе толықтыруды ұсынады. Штаб басқа мәндерге келіссе, өзгертіңіз.',
+    th_reduce_above: 'ACWR осыдан жоғары болса — жүктемені азайту',
+    th_hold_above: 'ACWR осыдан жоғары болса — арттырмау',
+    th_build_below: 'Қашықтық ACWR осыдан төмен болса — толықтыру',
+    th_build_hsr_below: 'HSR ACWR осыдан төмен болса — толықтыру',
+    th_vmax_pct: 'Максимал жылдамдыққа жақын жүгіріс: жеке Vmax-тың %',
+    th_vmax_days: '…кемінде осынша күнде бір рет',
+    th_no_session_days: 'Осынша күн жаттығусыз болса — толықтыру',
+    th_returning_days: 'Жарақаттан кейін ойыншы неше күн «қайта оралады»',
+    th_default: 'әдепкі {v}',
+    th_reset: 'Барлығын әдепкіге қайтару',
+    th_note: 'ACWR шектері жылдамдату мен тежеуге және қақпашылардың секірістеріне де қолданылады. Жылдамдық аймақтары (HSR, спринт) мен жылдамдату шегі клубтың OpenField баптауларынан алынады. Жаңа мәндер барлық экранда және есептерде бірден көрінеді, өткен күндерді қоса.',
+    th_changed: 'өзгертілді',
     src_title: 'Жүйелердегі ойыншылар',
     src_sub: 'Бір ойыншының OpenField, IMPECT және Wyscout-та әртүрлі ID-і бар. Мұнда не немен байланысқаны көрінеді және түзетуге болады.',
     src_link: 'Жүйелермен байланыс',
@@ -499,7 +541,7 @@ const D = {
     r_acwr_accdec_high: 'Жылдамдату мен тежеу әдеттегіден {v} есе көп',
     r_acwr_accdec_rising: 'Жылдамдату мен тежеу тез көбейіп келеді',
     col_acwr_acc: 'ACWR жылд./теж.',
-    accdec_rules: ' Жылдамдату мен тежеу (3 м/с²-тан) дәл солай: 1,5-тен жоғары — азайту, 1,3–1,5 — арттырмау.',
+    accdec_rules: ' Жылдамдату мен тежеу (3 м/с²-тан) дәл солай: {r}-тен жоғары — азайту, {h}–{r} — арттырмау.',
     download_pdf: 'PDF',
     download_xlsx: 'Excel',
     download_hint: 'Күн мәртебесін жүктеу',
@@ -512,8 +554,8 @@ const D = {
     gk_group: 'Қақпашылар',
     gk_group_hint: 'бөлек, қақпашылар жаттықтырушысымен',
     gk_rules: ' Қақпашылар: қашықтықтың орнына PlayerLoad, HSR орнына сүңгу жүктемесі (клуб бақыласа).',
-    r_no_max_speed: '{v} күн бойы өз максимал жылдамдығының 90%-ына жүгірмеді: спринт қосу',
-    vmax_exposure: '90% Vmax жүгіріс',
+    r_no_max_speed: '{v} күн бойы өз максимал жылдамдығының {vp}%-ына жүгірмеді: спринт қосу',
+    vmax_exposure: '{vp}% Vmax жүгіріс',
     days_ago: '{n} күн бұрын',
     vmax_top: 'Оның максимумы {v} км/сағ',
     il_week: '7 күндік жүктеме',
@@ -648,7 +690,7 @@ const D = {
     press_none: 'қысымсыз', press_light: 'жеңіл қысым', press_medium: 'орташа қысым', press_strong: 'күшті қысым', press_scale: 'қысым {v}/100', opp_LESS_THAN_ONE_METER: 'қарсылас 1 м-ден жақын', opp_ONE_METER: 'қарсылас 1 м-де', opp_TWO_METERS: 'қарсылас 2 м-де', opp_THREE_METERS: 'қарсылас 3 м-де', opp_FOUR_METERS: 'қарсылас 4 м-де', opp_MORE_THAN_FOUR_METERS: 'қарсылас 4 м-ден алыс', press_hint: 'Қысым (IMPECT, 0–100) — соққы сәтінде қарсыластың қаншалықты жақын әрі белсенді кедергі жасағаны: 0 — ешкім жоқ, 100 — тығыз прессинг.',
     layer_shots: 'Соққылар', layer_carries: 'Доп жүргізу', layer_passes: 'Алға пас', layer_heat: 'Әрекет аймақтары', whole_season: 'Бүкіл маусым', goal_word: 'Гол', no_goal: 'Голсыз', under_pressure: 'қысыммен', gained: 'қақпаға +{m} м', bypassed_n: 'өтілген қарсылас: {n}', xg_per_shot: 'соққыға xG', avg_gain: 'орташа', actions_n: 'әрекет: {n}', leg_pass: 'Прогрессивті пас (10 м+)', map_hint: 'Минут пен матчты көру үшін соққыға не көрсеткіге апарыңыз. Тек сол матчты көрсету үшін төмендегі кестеден матчты басыңыз.', shot_CLOSE_RANGE_SHOT: 'жақын қашықтықтан', shot_MID_RANGE_SHOT: 'орта қашықтықтан', shot_LONG_RANGE_SHOT: 'алыстан', shot_HEADER: 'баспен', shot_ONE_VS_ONE_AGAINST_GK: 'бір де бір', body_FOOT_LEFT: 'сол аяқпен', body_FOOT_RIGHT: 'оң аяқпен', body_HEAD: 'баспен', xg_size: 'Өлшемі — xG', heat_hint: 'Әр аймақтағы доппен әрекеттерінің үлесі', show_all: 'Бүкіл маусымды көрсету',
     recovery: 'Қалпына келу',
-    lvl_reduce: 'Жүктемені азайту', lvl_hold: 'Арттырмау', lvl_build: 'Жүктемені толықтыру', lvl_plan: 'Жоспар бойынша', hint_reduce: 'Жүктеменің күрт өсуі, жарақат қаупі жоғары', hint_hold: 'Жүктеме тез өсуде, деңгейді сақтау', hint_build: 'Жүктеме аз немесе қайта оралуда', hint_plan: 'Бәрі қалыпты', r_acwr_hsr_rising: 'Жылдам жүгіріс әдеттегіден көп', md1_groups: 'Матчтан кейінгі жаттығу (MD+1)', md1_hint: '{m} матчында кім қанша ойнады — соған сай жаттығу', recovery_group: 'Қалпына келтіру', topup_group: 'Толықтыру жаттығуы', played60: '60′+ ойнады', under60: '60′-тан аз ойнады', status_rules: 'Азайту — ACWR 1,5-тен жоғары. Арттырмау — 1,3–1,5. Толықтыру — 0,8-ден төмен, HSR 0,6-дан төмен немесе 3+ күн сессиясыз. ACWR — 7 күннің 28 күнге қатынасы (EWMA).',
+    lvl_reduce: 'Жүктемені азайту', lvl_hold: 'Арттырмау', lvl_build: 'Жүктемені толықтыру', lvl_plan: 'Жоспар бойынша', hint_reduce: 'Жүктеменің күрт өсуі, жарақат қаупі жоғары', hint_hold: 'Жүктеме тез өсуде, деңгейді сақтау', hint_build: 'Жүктеме аз немесе қайта оралуда', hint_plan: 'Бәрі қалыпты', r_acwr_hsr_rising: 'Жылдам жүгіріс әдеттегіден көп', md1_groups: 'Матчтан кейінгі жаттығу (MD+1)', md1_hint: '{m} матчында кім қанша ойнады — соған сай жаттығу', recovery_group: 'Қалпына келтіру', topup_group: 'Толықтыру жаттығуы', played60: '60′+ ойнады', under60: '60′-тан аз ойнады', status_rules: 'Азайту — ACWR {r}-тен жоғары. Арттырмау — {h}–{r}. Толықтыру — {b}-ден төмен, HSR {bh}-дан төмен немесе {n}+ күн сессиясыз. ACWR — 7 күннің 28 күнге қатынасы (EWMA).',
     tab_overview: 'Шолу', sig_hrv: 'HRV', sig_sleep: 'Ұйқы', sig_avail: 'Қолжетімділік', not_connected: 'Қосылмаған', available: 'Дайын', no_injury: 'Ашық жарақат жоқ', st_unavailable: 'Дайын емес', st_modified: 'Жеңілдетілген жаттығу', this_week: 'Осы апта', last_match_phys: 'Соңғы матч · физика', latest_ball: 'Соңғы матч · доппен', rank_in_squad: 'құрамда {n} ішінде {r}-орын', not_measured: 'Өлшенбеген', minutes_on_pitch: 'алаңдағы минут', leg_avg: 'Орташа позиция', leg_goal: 'Гол', leg_shot: 'Соққы (өлшемі — xG)', leg_carry: 'Прогрессивті доп жүргізу (10 м+)', attack_lr: 'Шабуыл солдан оңға', checkin: 'Таңғы сауалнама', recovery_soon: 'Whoop / Oura-дан HRV, тыныштықтағы пульс және ұйқы қосылғаннан кейін шығады.', checkin_soon: 'Ойыншы жауаптары (ұйқы, қуат, ауырсыну, стресс, көңіл-күй) және сессия RPE ойыншы қосымшасы қосылғаннан кейін шығады.', packing_note: 'қарсылас өтілді', carry_note: 'қақпаға қарай метр', losses_note: 'доп жоғалту', prog_carries: 'Прогрессивті доп жүргізу', xg_note: '{s} соққы, {g} гол', no_match_data: 'Матч деректері жоқ', source_real: 'OpenField · нақты', 
     brand_sub: 'Клубтың деректер платформасы', nav_today: 'Бүгін', nav_sessions: 'Сессиялар', nav_week: 'Микроцикл', nav_players: 'Ойыншылар',
     nav_settings: 'Баптаулар', logout: 'Шығу', loading: 'Жүктелуде…', error: 'Жүктеу мүмкін болмады', retry: 'Қайталау', empty: 'Әзірге бос',
@@ -678,7 +720,7 @@ const D = {
     pos_DM: 'Тірек жартылай қорғаушы', pos_CM: 'Орталық жартылай қорғаушы', pos_AM: 'Шабуылшы жартылай қорғаушы', pos_W: 'Қанат ойыншысы',
     pos_CF: 'Шабуылшы', pos_none: 'Позиция көрсетілмеген', foot_left: 'Сол аяқ', foot_right: 'Оң аяқ', foot_both: 'Екі аяқ',
     tab_load: 'Жүктеме', tab_football: 'Футбол', tab_wellness: 'Көңіл-күй',
-    acwr_chart: 'ACWR (EWMA 7/28)', acwr_band: 'Жасыл аймақ 0,8–1,3 · қызыл сызық 1,5', daily_distance: 'Күндік қашықтық',
+    acwr_chart: 'ACWR (EWMA 7/28)', acwr_band: 'Жасыл аймақ {b}–{h} · қызыл сызық {r}', daily_distance: 'Күндік қашықтық',
     match_day: 'Матч', md_profile: 'MD күндері бойынша профиль', md_profile_hint: 'Орташа жаттығу, оның матч талабының %',
     match_log: 'Матчтар', sessions_n: 'Сессиялар', matches_n: 'Матчтар', match_minutes: 'Матчтағы минуттар', top_speed: 'Ең жоғары жылдамдық',
     gps_flagged: 'GPS ауытқулары', match_demand: 'Матч талабы (90-ға)', col_date: 'Күні', col_session: 'Сессия', col_min: 'Мин',
@@ -705,9 +747,19 @@ export function getLang(): Lang {
 }
 export function setLang(l: Lang) { try { localStorage.setItem(KEY, l); } catch { /* ignore */ } }
 
+// The club's status thresholds (Settings), so texts like "ACWR above 1.5" say the club's numbers.
+const TH: Record<string, number> = { reduce_above: 1.5, hold_above: 1.3, build_below: 0.8, build_hsr_below: 0.6, vmax_pct: 90, vmax_days: 7, no_session_days: 3 };
+export function setThresholds(th?: Record<string, number> | null) { if (th) Object.assign(TH, th); }
+export const threshold = (k: string): number => TH[k];
+function thVar(k: string): string | number | undefined {
+  const f = (v: number) => v.toLocaleString(LOCALE[getLang()], { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  return ({ r: f(TH.reduce_above), h: f(TH.hold_above), b: f(TH.build_below), bh: f(TH.build_hsr_below),
+    n: TH.no_session_days, vp: TH.vmax_pct, vd: TH.vmax_days } as Record<string, string | number>)[k];
+}
+
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
   const s: string = (D[getLang()] as Record<string, string>)[key] ?? D.ru[key] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+  return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? thVar(k) ?? ''));
 }
 
 const LOCALE = { ru: 'ru-RU', en: 'en-GB', kk: 'kk-KZ' };

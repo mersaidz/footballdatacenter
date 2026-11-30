@@ -108,6 +108,7 @@ export interface SquadStatus {
   as_of: string; days_since_match: number | null; players: SquadPlayer[];
   last_match: { session_id: number; date: string; name: string } | null;
   wellness?: { answered: number; squad: number };
+  thresholds?: Record<string, number>;
 }
 export interface SessionSummary {
   id: number; date: string; start: string; name: string; md: string; type: string; players: number;

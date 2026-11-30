@@ -32,13 +32,13 @@ T: dict[str, dict[str, str]] = {
         'r_no_topup_today': 'Нагрузки мало, но сегодня не догружаем',
         'r_unavailable': '{why}, вернётся ~{d}', 'r_unavailable_nodate': '{why}, срок не известен',
         'r_modified': 'Облегчённая тренировка: {why}', 'r_returning': 'Вернулся {d}: наращивать постепенно',
-        'r_no_max_speed': 'Не бегал на 90% макс. скорости {v} дн.: добавить спринт',
+        'r_no_max_speed': 'Не бегал на {vp}% макс. скорости {v} дн.: добавить спринт',
         'r_gk_dives_high': 'Нагрузка нырков в {v} раза выше привычной', 'r_gk_dives_rising': 'Нагрузка нырков быстро растёт',
         'av_injury': 'травма', 'av_illness': 'болезнь', 'av_load_management': 'управление нагрузкой', 'av_personal': 'личные причины',
         'av_suspension': 'дисквалификация', 'av_international': 'сборная', 'av_other': 'без причины',
         'st_modified': 'облегчённая', 'st_unavailable': 'не тренируется',
-        'rules': 'Снизить нагрузку: ACWR выше 1,5. Не наращивать: 1,3–1,5 или самочувствие ниже обычного. Догрузить: ниже 0,8, '
-                 'мало HSR, 3+ дня без тренировок или давно не было бега на 90% Vmax. ACWR: нагрузка 7 дней к 28 (EWMA). '
+        'rules': 'Снизить нагрузку: ACWR выше {r}. Не наращивать: {h}–{r} или самочувствие ниже обычного. Догрузить: ниже {b}, '
+                 'мало HSR, {n}+ дня без тренировок или давно не было бега на {vp}% Vmax. ACWR: нагрузка 7 дней к 28 (EWMA). '
                  'Ускорения и торможения (от 3 м/с²) по тем же порогам. Вратари: PlayerLoad вместо дистанции. Ответы на опрос в отчёт не попадают, только общий уровень.',
         'sheet': 'Статус', 'weekdays': 'пн вт ср чт пт сб вс',
     },
@@ -66,13 +66,13 @@ T: dict[str, dict[str, str]] = {
         'r_no_topup_today': 'Underloaded, but no top-up today',
         'r_unavailable': '{why}, back ~{d}', 'r_unavailable_nodate': '{why}, return date unknown',
         'r_modified': 'Modified training: {why}', 'r_returning': 'Back since {d}: build up gradually',
-        'r_no_max_speed': 'No run at 90% of top speed for {v} days: add a sprint',
+        'r_no_max_speed': 'No run at {vp}% of top speed for {v} days: add a sprint',
         'r_gk_dives_high': 'Dive load {v}× his usual', 'r_gk_dives_rising': 'Dive load rising fast',
         'av_injury': 'injury', 'av_illness': 'illness', 'av_load_management': 'load management', 'av_personal': 'personal',
         'av_suspension': 'suspension', 'av_international': 'international duty', 'av_other': 'no reason given',
         'st_modified': 'modified', 'st_unavailable': 'not training',
-        'rules': 'Reduce: ACWR above 1.5. Hold: 1.3–1.5 or feeling below usual. Build: below 0.8, little HSR, 3+ days without '
-                 'sessions or no run at 90% Vmax for a week. ACWR: 7-day to 28-day load (EWMA). Accelerations and decelerations (from 3 m/s²) use the same thresholds. Keepers: PlayerLoad instead of '
+        'rules': 'Reduce: ACWR above {r}. Hold: {h}–{r} or feeling below usual. Build: below {b}, little HSR, {n}+ days without '
+                 'sessions or no run at {vp}% Vmax for a week. ACWR: 7-day to 28-day load (EWMA). Accelerations and decelerations (from 3 m/s²) use the same thresholds. Keepers: PlayerLoad instead of '
                  'distance. Check-in answers are not printed, only the overall level.',
         'sheet': 'Status', 'weekdays': 'Mon Tue Wed Thu Fri Sat Sun',
     },
@@ -101,13 +101,13 @@ T: dict[str, dict[str, str]] = {
         'r_no_topup_today': 'Жүктеме аз, бірақ бүгін қоспаймыз',
         'r_unavailable': '{why}, ~{d} оралады', 'r_unavailable_nodate': '{why}, мерзімі белгісіз',
         'r_modified': 'Жеңілдетілген жаттығу: {why}', 'r_returning': '{d} оралды: біртіндеп арттыру',
-        'r_no_max_speed': '{v} күн бойы макс. жылдамдықтың 90%-ына жүгірмеді: спринт қосу',
+        'r_no_max_speed': '{v} күн бойы макс. жылдамдықтың {vp}%-ына жүгірмеді: спринт қосу',
         'r_gk_dives_high': 'Сүңгу жүктемесі әдеттегіден {v} есе жоғары', 'r_gk_dives_rising': 'Сүңгу жүктемесі тез өсіп келеді',
         'av_injury': 'жарақат', 'av_illness': 'ауру', 'av_load_management': 'жүктемені басқару', 'av_personal': 'жеке себептер',
         'av_suspension': 'дисквалификация', 'av_international': 'құрама', 'av_other': 'себебі көрсетілмеген',
         'st_modified': 'жеңілдетілген', 'st_unavailable': 'жаттықпайды',
-        'rules': 'Азайту: ACWR 1,5-тен жоғары. Арттырмау: 1,3–1,5 немесе хал-ахуал әдеттегіден төмен. Қосу: 0,8-ден төмен, HSR аз, '
-                 '3+ күн жаттығусыз немесе апта бойы 90% Vmax жүгіріс болмаған. ACWR: 7 күндік жүктеменің 28 күндікке қатынасы (EWMA). '
+        'rules': 'Азайту: ACWR {r}-тен жоғары. Арттырмау: {h}–{r} немесе хал-ахуал әдеттегіден төмен. Қосу: {b}-ден төмен, HSR аз, '
+                 '{n}+ күн жаттығусыз немесе апта бойы {vp}% Vmax жүгіріс болмаған. ACWR: 7 күндік жүктеменің 28 күндікке қатынасы (EWMA). '
                  'Жылдамдату мен тежеу (3 м/с²-тан) сол шектермен. Қақпашылар: қашықтықтың орнына PlayerLoad. Сауалнама жауаптары басылмайды, тек жалпы деңгей.',
         'sheet': 'Мәртебе', 'weekdays': 'дс сс ср бс жм сн жк',
     },
@@ -115,13 +115,22 @@ T: dict[str, dict[str, str]] = {
 
 
 class Words:
-    def __init__(self, lang: str):
+    def __init__(self, lang: str, thresholds: dict | None = None):
         self.lang = lang if lang in T else 'ru'
         self.t = T[self.lang]
+        self.set_thresholds(thresholds)
+
+    def set_thresholds(self, th: dict | None):
+        """The club's status thresholds, so printed rules say the club's numbers."""
+        from football.services.thresholds import DEFAULT, as_dict
+        th = {**as_dict(DEFAULT), **(th or {})}
+        f = lambda v: self.num(v, 2).rstrip('0').rstrip(',.') if round(v, 1) != v else self.num(v, 1)  # noqa: E731
+        self.thv = {'r': f(th['reduce_above']), 'h': f(th['hold_above']), 'b': f(th['build_below']),
+                    'bh': f(th['build_hsr_below']), 'n': th['no_session_days'], 'vp': th['vmax_pct'], 'vd': th['vmax_days']}
 
     def __call__(self, key: str, **kw) -> str:
         s = self.t.get(key) or T['ru'].get(key, key)
-        return s.format(**kw) if kw else s
+        return s.format(**{**self.thv, **kw}) if '{' in s else s
 
     def num(self, v, digits: int = 0) -> str:
         if v is None:

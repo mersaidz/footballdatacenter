@@ -35,6 +35,7 @@ def build(team, as_of: date | None, lang: str) -> dict:
     """Everything both formats print, already in words."""
     w = Words(lang)
     s = perf.squad_status(team, as_of)
+    w.set_thresholds(s.get('thresholds'))
     players = s['players']
     counts = {lvl: sum(1 for p in players if p['level'] == lvl) for lvl in LEVELS + ('out',)}
     lm = s.get('last_match')

@@ -234,3 +234,41 @@ class MatchReportView(_LoadView):
                             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         resp['Content-Disposition'] = f'attachment; filename="match-{session.start.date().isoformat()}.{fmt}"'
         return resp
+
+
+class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
+    """
+    GET /clubs/{id}/load-settings/   the club's status thresholds, the defaults and the allowed range
+    PUT /clubs/{id}/load-settings/   {"values": {...}}  overrides; a value equal to the default is dropped
+    Anyone who sees loads can read them (the "how we count" help uses them); S&C, analysts and
+    club admins (MANAGE_METRICS) change them.
+    """
+    permission_classes = (HasClubCapability,)
+    required_cap = Cap.VIEW_PHYSICAL_LOAD
+    write_cap = Cap.MANAGE_METRICS
+
+    def _payload(self):
+        from football.services import thresholds as T
+        th = T.for_club(self.club)
+        return {'values': T.as_dict(th), 'defaults': T.as_dict(T.DEFAULT),
+                'limits': {k: {'min': lo, 'max': hi, 'step': st} for k, (lo, hi, st) in T.LIMITS.items()},
+                'changed': sorted(self.club.load_settings or {})}
+
+    def get(self, request, club_id=None):
+        return Response(self._payload())
+
+    def put(self, request, club_id=None):
+        from football.services import thresholds as T
+        msgs = {
+            'number': _('Enter a number.'),
+            'range': _('Outside the allowed range.'),
+            'below_reduce': _('“Hold” must be below “Reduce”.'),
+            'below_hold': _('“Build up” must be below “Hold”.'),
+        }
+        try:
+            cleaned = T.clean(request.data.get('values') or {})
+        except T.ThresholdError as e:
+            raise ValidationError({e.field: msgs.get(e.code, e.code)})
+        self.club.load_settings = cleaned
+        self.club.save(update_fields=['load_settings'])
+        return Response(self._payload())

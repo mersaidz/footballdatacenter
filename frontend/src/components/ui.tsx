@@ -1,5 +1,5 @@
 import { ReactNode, useState } from 'react';
-import { num, t } from '../i18n';
+import { num, t, threshold } from '../i18n';
 
 export const LEVEL = {
   reduce: { color: 'var(--red)', bg: 'rgba(242,119,122,0.13)' },
@@ -29,7 +29,7 @@ export function LevelBadge({ level }: { level: keyof typeof LEVEL }) {
 
 export function acwrColor(v: number | null) {
   if (v == null) return 'var(--faint)';
-  return v > 1.5 ? 'var(--red)' : v > 1.3 ? 'var(--amber)' : v < 0.8 ? 'var(--blue)' : 'var(--green)';
+  return v > threshold('reduce_above') ? 'var(--red)' : v > threshold('hold_above') ? 'var(--amber)' : v < threshold('build_below') ? 'var(--blue)' : 'var(--green)';
 }
 
 export function Gauge({ value }: { value: number | null }) {

@@ -23,6 +23,8 @@ class Club(TimeStampedModel):
     timezone = models.CharField(max_length=64, default='UTC')
     # Club crest for the app and printed reports, as a data: URL (PNG/JPEG, ≤ 400 KB) — no media server needed.
     logo = models.TextField(blank=True, default='')
+    # Club's own status thresholds (overrides only); see football.services.thresholds.
+    load_settings = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ['name']

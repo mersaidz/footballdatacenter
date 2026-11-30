@@ -27,6 +27,7 @@ urlpatterns = [
     path('clubs/<int:club_id>/metrics/catalogue/', views.MetricCatalogueView.as_view(), name='metric_catalogue'),
     path('clubs/<int:club_id>/squad-status/', views_app.SquadStatusView.as_view(), name='squad_status'),
     path('clubs/<int:club_id>/logo/', views_app.ClubLogoView.as_view(), name='club_logo'),
+    path('clubs/<int:club_id>/load-settings/', views_app.LoadSettingsView.as_view(), name='club_load_settings'),
     path('clubs/<int:club_id>/reports/match/<int:pk>.<str:fmt>', views_app.MatchReportView.as_view(), name='match_report'),
     path('clubs/<int:club_id>/reports/daily.<str:fmt>', views_app.DailyReportView.as_view(), name='daily_report'),
     path('clubs/<int:club_id>/microcycle/', views_app.MicrocycleView.as_view(), name='microcycle'),

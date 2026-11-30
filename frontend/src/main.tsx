@@ -4,7 +4,7 @@ import { BrowserRouter, HashRouter, Link, Navigate, NavLink, Route, Routes, useN
 import { DEMO } from './demo';
 import './styles.css';
 import { api, auth, useApi } from './api';
-import { getLang, LANGS, Lang, setLang, t } from './i18n';
+import { getLang, LANGS, Lang, setLang, setThresholds, t } from './i18n';
 import { Icon, ICONS, State } from './components/ui';
 import { applyTheme, getTheme, setTheme, Theme } from './theme';
 import Today from './pages/Today';
@@ -85,6 +85,8 @@ export function ThemeSwitch() {
 function Shell() {
   const clubs = useApi<Membership[]>('clubs/');
   const me = useApi<{ email: string; full_name: string; language: Lang }>('me/');
+  const th = useApi<{ values: Record<string, number> }>(clubs.data?.length ? `clubs/${auth.club() || clubs.data[0].club_id}/load-settings/` : null, [clubs.data?.length]);
+  setThresholds(th.data?.values);
   useEffect(() => {
     if (me.data && me.data.language !== getLang() && !localStorage.getItem('fdc.lang')) { setLang(me.data.language); window.location.reload(); }
   }, [me.data]);

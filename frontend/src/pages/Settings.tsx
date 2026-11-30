@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, ApiError, auth, clubPath, MetricCol, MetricSetItem, useApi } from '../api';
-import { t } from '../i18n';
+import { num, setThresholds, t } from '../i18n';
 import { CAT_COLOR, State } from '../components/ui';
 import { LangSwitch, ThemeSwitch } from '../main';
 
@@ -34,6 +34,7 @@ export default function Settings({ role }: { role: string }) {
           <h2 style={{ marginTop: 8 }}>{t('theme')}</h2>
           <ThemeSwitch />
         </section>
+        {canManage && <ThresholdsCard />}
         {canManage && <LogoCard />}
         <section className="card">
           <h2>{t('profile')}</h2>
@@ -138,6 +139,61 @@ function LogoCard() {
         <span className="small muted">{t('club_logo_hint')}</span>
       </div>
       {err && <div role="alert" style={{ color: 'var(--red)' }}>{err}</div>}
+    </section>
+  );
+}
+
+const TH_KEYS = ['reduce_above', 'hold_above', 'build_below', 'build_hsr_below', 'vmax_pct', 'vmax_days', 'no_session_days', 'returning_days'] as const;
+interface LoadSettings { values: Record<string, number>; defaults: Record<string, number>; limits: Record<string, { min: number; max: number; step: number }>; changed: string[] }
+
+function ThresholdsCard() {
+  const q = useApi<LoadSettings>(clubPath('load-settings/'));
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [err, setErr] = useState('');
+  const [saved, setSaved] = useState(false);
+  const d = q.data;
+  const val = (k: string) => draft?.[k] ?? String(d?.values[k] ?? '');
+  const save = (values: Record<string, string | number>) => {
+    setErr(''); setSaved(false);
+    api<LoadSettings>(clubPath('load-settings/'), { method: 'PUT', body: JSON.stringify({ values }) })
+      .then((r) => { q.setData(r); setDraft(null); setThresholds(r.values); setSaved(true); })
+      .catch((e: ApiError) => setErr(e.detail));
+  };
+  const fmt = (k: string, v: number) => (Number.isInteger(d?.limits[k]?.step) ? String(v) : num(v, 2));
+  return (
+    <section className="card">
+      <h2>{t('th_title')}</h2>
+      <span className="small muted">{t('th_sub')}</span>
+      <State loading={q.loading} error={q.error}>
+        {d && (
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {TH_KEYS.map((k) => {
+              const lim = d.limits[k];
+              const changed = Number(val(k)) !== d.defaults[k];
+              return (
+                <div key={k} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--line-soft)', padding: '8px 0' }}>
+                  <label htmlFor={`th-${k}`} style={{ minWidth: 0 }}>{t(`th_${k}` as never)}
+                    <span className="small faint" style={{ display: 'block' }}>{t('th_default', { v: fmt(k, d.defaults[k]) })} · {fmt(k, lim.min)}–{fmt(k, lim.max)}</span></label>
+                  <span className="row">
+                    {changed && <span className="small" style={{ color: 'var(--accent-text)' }}>{t('th_changed')}</span>}
+                    <input id={`th-${k}`} className="input num" type="number" style={{ width: 96, textAlign: 'right' }}
+                      min={lim.min} max={lim.max} step={lim.step} value={val(k)}
+                      onChange={(e) => { setSaved(false); setDraft({ ...(draft || {}), [k]: e.target.value }); }} />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </State>
+      <span className="small muted">{t('th_note')}</span>
+      {err && <div role="alert" style={{ color: 'var(--red)' }}>{err}</div>}
+      <div className="row">
+        <button className="btn" disabled={!draft} onClick={() => save({ ...(d?.values || {}), ...(draft || {}) })}>{t('save')}</button>
+        {draft && <button className="pill" onClick={() => setDraft(null)}>{t('cancel')}</button>}
+        {!!d?.changed.length && <button className="pill" onClick={() => save({})}>{t('th_reset')}</button>}
+        {saved && <span className="small" style={{ color: 'var(--green)' }}>{t('saved')}</span>}
+      </div>
     </section>
   );
 }

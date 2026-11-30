@@ -18,7 +18,7 @@ T: dict[str, dict[str, str]] = {
         'hint_build': 'Недогружен или возвращается', 'hint_plan': 'Всё в норме',
         'answered': 'Опрос: ответили {a} из {n}', 'not_training': 'Не тренируются: {n}',
         'md1': 'Тренировка после матча (MD+1)', 'recovery': 'Восстановительная', 'topup': 'Компенсаторная',
-        'played60': 'сыграли 60′+', 'under60': 'меньше 60′', 'keepers': 'Вратари', 'keepers_hint': 'отдельно, с тренером вратарей',
+        'played60': 'сыграли {md}′+', 'under60': 'меньше {md}′', 'keepers': 'Вратари', 'keepers_hint': 'отдельно, с тренером вратарей',
         'col_status': 'Статус', 'col_no': '№', 'col_player': 'Игрок', 'col_why': 'Почему', 'col_feel': 'Самочувствие',
         'col_acwr_d': 'ACWR дист.', 'col_acwr_h': 'ACWR HSR', 'col_week': 'Км за 7 дн.', 'col_vs_prev': 'К пред. неделе',
         'col_last': 'Матч, мин', 'col_pos': 'Позиция', 'col_feel_total': 'Опрос, сумма', 'col_feel_usual': 'Обычно',
@@ -52,7 +52,7 @@ T: dict[str, dict[str, str]] = {
         'hint_build': 'Under-loaded or returning', 'hint_plan': 'All in range',
         'answered': 'Check-in: {a} of {n} answered', 'not_training': 'Not training: {n}',
         'md1': 'Session after the match (MD+1)', 'recovery': 'Recovery', 'topup': 'Top-up',
-        'played60': 'played 60′+', 'under60': 'under 60′', 'keepers': 'Goalkeepers', 'keepers_hint': 'separately, with the GK coach',
+        'played60': 'played {md}′+', 'under60': 'under {md}′', 'keepers': 'Goalkeepers', 'keepers_hint': 'separately, with the GK coach',
         'col_status': 'Status', 'col_no': '#', 'col_player': 'Player', 'col_why': 'Why', 'col_feel': 'Wellness',
         'col_acwr_d': 'ACWR dist.', 'col_acwr_h': 'ACWR HSR', 'col_week': 'Km, 7 days', 'col_vs_prev': 'vs prev. week',
         'col_last': 'Match, min', 'col_pos': 'Position', 'col_feel_total': 'Check-in total', 'col_feel_usual': 'Usual',
@@ -87,7 +87,7 @@ T: dict[str, dict[str, str]] = {
         'hint_build': 'Жүктеме аз немесе оралып жатыр', 'hint_plan': 'Бәрі қалыпты',
         'answered': 'Сауалнама: {n} ішінен {a} жауап берді', 'not_training': 'Жаттықпайды: {n}',
         'md1': 'Матчтан кейінгі жаттығу (MD+1)', 'recovery': 'Қалпына келтіру', 'topup': 'Толықтыру',
-        'played60': '60′+ ойнағандар', 'under60': '60′ аз', 'keepers': 'Қақпашылар', 'keepers_hint': 'бөлек, қақпашылар жаттықтырушысымен',
+        'played60': '{md}′+ ойнағандар', 'under60': '{md}′ аз', 'keepers': 'Қақпашылар', 'keepers_hint': 'бөлек, қақпашылар жаттықтырушысымен',
         'col_status': 'Мәртебе', 'col_no': '№', 'col_player': 'Ойыншы', 'col_why': 'Неліктен', 'col_feel': 'Хал-ахуал',
         'col_acwr_d': 'ACWR қаш.', 'col_acwr_h': 'ACWR HSR', 'col_week': 'Км, 7 күн', 'col_vs_prev': 'Алдыңғы аптаға',
         'col_last': 'Матч, мин', 'col_pos': 'Позиция', 'col_feel_total': 'Сауалнама жиыны', 'col_feel_usual': 'Әдетте',
@@ -126,7 +126,9 @@ class Words:
         th = {**as_dict(DEFAULT), **(th or {})}
         f = lambda v: self.num(v, 2).rstrip('0').rstrip(',.') if round(v, 1) != v else self.num(v, 1)  # noqa: E731
         self.thv = {'r': f(th['reduce_above']), 'h': f(th['hold_above']), 'b': f(th['build_below']),
-                    'bh': f(th['build_hsr_below']), 'n': th['no_session_days'], 'vp': th['vmax_pct'], 'vd': th['vmax_days']}
+                    'bh': f(th['build_hsr_below']), 'n': th['no_session_days'], 'vp': th['vmax_pct'], 'vd': th['vmax_days'],
+                    'md': th['md1_minutes'], 'pg': th['pct_green'], 'pr': th['pct_red']}
+        self.th = th
 
     def __call__(self, key: str, **kw) -> str:
         s = self.t.get(key) or T['ru'].get(key, key)

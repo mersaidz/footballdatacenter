@@ -79,7 +79,7 @@ M = {
         'title': 'Отчёт по матчу', 'team': 'Команда', 'vs_usual': 'к обычному матчу', 'no_ref': 'нет прошлых матчей для сравнения',
         'k_dist': 'Дистанция на игрока', 'k_hsr': 'HSR на игрока', 'k_spr': 'Спринт на игрока', 'k_accdec': 'Рывки и торможения',
         'k_top': 'Макс. скорость', 'k_full': 'по {n} игрокам, сыгравшим весь матч',
-        'players': 'Игроки', 'players_hint': '% — к его собственному обычному матчу в пересчёте на 90 минут. Зелёный: 95% и выше, жёлтый: 85–95%, красный: ниже 85%.',
+        'players': 'Игроки', 'players_hint': '% — к его собственному обычному матчу в пересчёте на 90 минут. Зелёный: {pg}% и выше, жёлтый: {pr}–{pg}%, красный: ниже {pr}%.',
         'c_no': '№', 'c_player': 'Игрок', 'c_pos': 'Поз.', 'c_min': 'Мин', 'c_dist': 'Дист., м', 'c_hsr': 'HSR, м', 'c_spr': 'Спринт, м',
         'c_ad': 'Уск.+торм.', 'c_vmax': 'Vmax, км/ч', 'c_pl': 'PlayerLoad',
         'halves': 'Первый и второй тайм', 'halves_hint': 'Метры в минуту и HSR в минуту. Падение больше 10% во втором тайме — повод посмотреть на готовность игрока.',
@@ -149,7 +149,7 @@ M = {
         'title': 'Match report', 'team': 'Team', 'vs_usual': 'vs usual match', 'no_ref': 'no previous matches to compare',
         'k_dist': 'Distance per player', 'k_hsr': 'HSR per player', 'k_spr': 'Sprint per player', 'k_accdec': 'Accelerations and decelerations',
         'k_top': 'Top speed', 'k_full': 'over {n} players who played the whole match',
-        'players': 'Players', 'players_hint': "% of the player's own usual match, per 90 minutes. Green: 95% and above, amber: 85–95%, red: below 85%.",
+        'players': 'Players', 'players_hint': "% of the player's own usual match, per 90 minutes. Green: {pg}% and above, amber: {pr}–{pg}%, red: below {pr}%.",
         'c_no': '#', 'c_player': 'Player', 'c_pos': 'Pos', 'c_min': 'Min', 'c_dist': 'Dist, m', 'c_hsr': 'HSR, m', 'c_spr': 'Sprint, m',
         'c_ad': 'Acc+dec', 'c_vmax': 'Vmax, km/h', 'c_pl': 'PlayerLoad',
         'halves': 'First and second half', 'halves_hint': "Metres per minute and HSR per minute. A drop over 10% after the break is worth a look at the player's fitness.",
@@ -219,7 +219,7 @@ M = {
         'title': 'Матч бойынша есеп', 'team': 'Команда', 'vs_usual': 'әдеттегі матчқа', 'no_ref': 'салыстыруға алдыңғы матчтар жоқ',
         'k_dist': 'Ойыншыға қашықтық', 'k_hsr': 'Ойыншыға HSR', 'k_spr': 'Ойыншыға спринт', 'k_accdec': 'Жылдамдату мен тежеу',
         'k_top': 'Макс. жылдамдық', 'k_full': 'бүкіл матчты ойнаған {n} ойыншы бойынша',
-        'players': 'Ойыншылар', 'players_hint': '% — ойыншының өз әдеттегі матчына, 90 минутқа шаққанда. Жасыл: 95% және жоғары, сары: 85–95%, қызыл: 85%-дан төмен.',
+        'players': 'Ойыншылар', 'players_hint': '% — ойыншының өз әдеттегі матчына, 90 минутқа шаққанда. Жасыл: {pg}% және жоғары, сары: {pr}–{pg}%, қызыл: {pr}%-дан төмен.',
         'c_no': '№', 'c_player': 'Ойыншы', 'c_pos': 'Поз.', 'c_min': 'Мин', 'c_dist': 'Қаш., м', 'c_hsr': 'HSR, м', 'c_spr': 'Спринт, м',
         'c_ad': 'Жылд.+теж.', 'c_vmax': 'Vmax, км/сағ', 'c_pl': 'PlayerLoad',
         'halves': 'Бірінші және екінші тайм', 'halves_hint': 'Минутына метр және минутына HSR. Екінші таймда 10%-дан астам төмендеу — ойыншының дайындығына назар аудару себебі.',
@@ -245,14 +245,15 @@ class _W(Words):
     def __call__(self, key, **kw):
         if key in self.m:
             s = self.m[key]
-            return s.format(**kw) if kw else s
+            return s.format(**{**self.thv, **kw}) if '{' in s else s
         return super().__call__(key, **kw)
 
 
-def pct_color(p):
+def pct_color(p, th: dict | None = None):
+    th = th or {'pct_green': 95, 'pct_red': 85}
     if p is None:
         return MUTED
-    return GOOD if p >= 95 else OK_ if p >= 85 else LOW
+    return GOOD if p >= th['pct_green'] else OK_ if p >= th['pct_red'] else LOW
 
 
 def _vals(pl) -> dict:
@@ -263,6 +264,8 @@ def _vals(pl) -> dict:
 
 def build(team, session: TrainingSession, lang: str, football_match=None) -> dict:
     w = _W(lang)
+    from football.services.thresholds import as_dict, for_club
+    w.set_thresholds(as_dict(for_club(team.club)))
     loads = list(PlayerLoad.objects.filter(training_session=session).select_related('player'))
     gk = perf.goalkeepers(team)
     # each player's usual match per 90, from earlier matches he played 45'+
@@ -584,7 +587,7 @@ def pdf(data: dict) -> bytes:
     # team tiles
     tk = data['team_kpi']
     def tile(label, value, pct, usual=None, unit=' м'):
-        sub = f"<font color='{pct_color(pct)}'>{_signed(w, None if pct is None else pct - 100)}</font> {w('vs_usual')}" if pct else w('no_ref')
+        sub = f"<font color='{pct_color(pct, w.th)}'>{_signed(w, None if pct is None else pct - 100)}</font> {w('vs_usual')}" if pct else w('no_ref')
         if usual:
             sub += f"<br/>{w('usual_val', v=w.num(usual) + unit)}"
         return [Paragraph(label, small), Paragraph(value, big), Paragraph(sub, small)]
@@ -606,7 +609,7 @@ def pdf(data: dict) -> bytes:
     def cell(v, pct, digits=0):
         txt = w.num(v, digits)
         if pct is not None:
-            txt += f"<br/><font color='{pct_color(pct)}' size='7'>{pct}%</font>"
+            txt += f"<br/><font color='{pct_color(pct, w.th)}' size='7'>{pct}%</font>"
         return Paragraph(txt, right)
     header = [w('c_no'), w('c_player'), w('c_pos'), w('c_min'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_vmax'), w('c_pl')]
     body = [[Paragraph(h, ParagraphStyle('th', parent=small, fontName='FDC-B', alignment=0 if i in (1, 2) else 2)) for i, h in enumerate(header)]]

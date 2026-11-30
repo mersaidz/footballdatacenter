@@ -25,10 +25,11 @@ INK, MUTED, LINE, ACCENT = '#14171C', '#5B6472', '#D9DDE3', '#E8590C'
 LEVELS = ('reduce', 'hold', 'build', 'plan')
 
 
-def acwr_color(v):
+def acwr_color(v, th: dict | None = None):
+    th = th or {'reduce_above': 1.5, 'hold_above': 1.3, 'build_below': 0.8}
     if v is None:
         return MUTED
-    return '#C93538' if v > 1.5 else '#9A6700' if v > 1.3 else '#2460C4' if v < 0.8 else INK
+    return '#C93538' if v > th['reduce_above'] else '#9A6700' if v > th['hold_above'] else '#2460C4' if v < th['build_below'] else INK
 
 
 def build(team, as_of: date | None, lang: str) -> dict:
@@ -61,8 +62,8 @@ def build(team, as_of: date | None, lang: str) -> dict:
     md1 = None
     if s.get('days_since_match') == 1:
         by_no = lambda r: (r['shirt_number'] or 99)           # noqa: E731
-        md1 = {'recovery': sorted([r for r in training if not r.get('is_gk') and r['last_match_minutes'] >= 60], key=by_no),
-               'topup': sorted([r for r in training if not r.get('is_gk') and r['last_match_minutes'] < 60], key=by_no),
+        md1 = {'recovery': sorted([r for r in training if not r.get('is_gk') and r['last_match_minutes'] >= w.th['md1_minutes']], key=by_no),
+               'topup': sorted([r for r in training if not r.get('is_gk') and r['last_match_minutes'] < w.th['md1_minutes']], key=by_no),
                'keepers': sorted([r for r in training if r.get('is_gk')], key=by_no)}
     return {'w': w, 'club': team.club.name, 'team': team.name, 'as_of': as_of_d, 'context': context, 'counts': counts,
             'rows': rows, 'md1': md1, 'wellness': s.get('wellness') or {'answered': 0, 'squad': len(players)},
@@ -152,7 +153,7 @@ def pdf(data: dict) -> bytes:
     for i, r in enumerate(data['rows'], start=1):
         out = r['level'] == 'out'
         ink = MUTED if out else INK
-        acwr_d = f"<font color='{acwr_color(r['acwr_distance'])}'>{w.num(r['acwr_distance'], 2)}</font>"
+        acwr_d = f"<font color='{acwr_color(r['acwr_distance'], w.th)}'>{w.num(r['acwr_distance'], 2)}</font>"
         if r.get('is_gk'):
             acwr_d += f" <font color='{MUTED}' size='6.5'>{w('gk_pl')}</font>"
         ah = r.get('acwr_dives') if r.get('is_gk') else r['acwr_hsr']
@@ -164,8 +165,8 @@ def pdf(data: dict) -> bytes:
             col(r['why'], ink),
             col(r['feel_text'], FEEL_COLOR.get(r['feel_level'], MUTED)),
             Paragraph(acwr_d, base),
-            col(w.num(ah, 2), acwr_color(ah)),
-            col(w.num(r.get('acwr_accdec'), 2), acwr_color(r.get('acwr_accdec'))),
+            col(w.num(ah, 2), acwr_color(ah, w.th)),
+            col(w.num(r.get('acwr_accdec'), 2), acwr_color(r.get('acwr_accdec'), w.th)),
             col(w.num(r['week_distance'] / 1000, 1), ink),
             col('—' if change is None else f"{'+' if change > 0 else ''}{change}%", MUTED),
             col(f"{r['last_match_minutes']}′" if r['last_match_minutes'] else '—', ink),

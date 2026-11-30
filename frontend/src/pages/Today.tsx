@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { clubPath, download, Reason, SquadStatus, useApi } from '../api';
 import { DEMO } from '../demo';
 
-import { day, getLang, num, setThresholds, t } from '../i18n';
+import { day, getLang, num, setThresholds, t, threshold } from '../i18n';
 import { Gauge, Icon, ICONS, InfoTip, LEVEL, LevelBadge, State } from '../components/ui';
 import { FeelBadge } from './Wellness';
 
@@ -84,8 +84,8 @@ export default function Today() {
             <section className="card">
               <div className="head"><h2>{t('md1_groups')}</h2><span className="small muted">{t('md1_hint', { m: s.last_match!.name })}</span></div>
               <div className="grid" style={{ '--min': '240px' } as React.CSSProperties}>
-                {[[t('recovery_group'), t('played60'), (m: number) => m >= 60, 'rgba(95,208,224,0.16)', 'var(--teal-text)'],
-                  [t('topup_group'), t('under60'), (m: number) => m < 60, 'rgba(255,122,69,0.14)', 'var(--accent-text)']].map(([title, hint, fn, bg, fg]) => {
+                {[[t('recovery_group'), t('played60'), (m: number) => m >= threshold('md1_minutes'), 'rgba(95,208,224,0.16)', 'var(--teal-text)'],
+                  [t('topup_group'), t('under60'), (m: number) => m < threshold('md1_minutes'), 'rgba(255,122,69,0.14)', 'var(--accent-text)']].map(([title, hint, fn, bg, fg]) => {
                   const ps = training.filter((p) => !p.is_gk && (fn as (m: number) => boolean)(p.last_match_minutes)).sort((a, b) => (a.shirt_number || 99) - (b.shirt_number || 99));
                   return (
                     <div key={title as string} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

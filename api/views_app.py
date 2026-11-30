@@ -264,6 +264,7 @@ class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
             'range': _('Outside the allowed range.'),
             'below_reduce': _('“Hold” must be below “Reduce”.'),
             'below_hold': _('“Build up” must be below “Hold”.'),
+            'below_green': _('“Red” must be below “Green”.'),
         }
         try:
             cleaned = T.clean(request.data.get('values') or {})

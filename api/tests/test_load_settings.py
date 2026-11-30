@@ -42,3 +42,14 @@ def test_api_read_write_and_rights(make_member, club):
     bad = sc.put(url, {'values': {'hold_above': 1.7}}, format='json')
     assert bad.status_code == 400 and 'hold_above' in bad.data
     assert sc.put(url, {'values': {}}, format='json').data['changed'] == []      # back to defaults
+
+
+def test_match_colours_and_md1_split():
+    assert clean({'md1_minutes': 45, 'pct_green': 90, 'pct_red': 80}) == {'md1_minutes': 45, 'pct_green': 90, 'pct_red': 80}
+    with pytest.raises(ThresholdError) as e:
+        clean({'pct_green': 88, 'pct_red': 90})
+    assert e.value.field == 'pct_red'
+    from reports.match import pct_color, GOOD, OK_, LOW
+    th = {'pct_green': 90, 'pct_red': 80}
+    assert (pct_color(91, th), pct_color(85, th), pct_color(79, th)) == (GOOD, OK_, LOW)
+    assert pct_color(91) == OK_          # default 95/85

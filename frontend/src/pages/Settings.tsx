@@ -143,7 +143,10 @@ function LogoCard() {
   );
 }
 
-const TH_KEYS = ['reduce_above', 'hold_above', 'build_below', 'build_hsr_below', 'vmax_pct', 'vmax_days', 'no_session_days', 'returning_days'] as const;
+const TH_GROUPS = [
+  ['th_group_status', ['reduce_above', 'hold_above', 'build_below', 'build_hsr_below', 'vmax_pct', 'vmax_days', 'no_session_days', 'returning_days']],
+  ['th_group_match', ['md1_minutes', 'pct_green', 'pct_red']],
+] as const;
 interface LoadSettings { values: Record<string, number>; defaults: Record<string, number>; limits: Record<string, { min: number; max: number; step: number }>; changed: string[] }
 
 function ThresholdsCard() {
@@ -167,7 +170,9 @@ function ThresholdsCard() {
       <State loading={q.loading} error={q.error}>
         {d && (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {TH_KEYS.map((k) => {
+            {TH_GROUPS.map(([group, keys]) => (<div key={group} style={{ display: 'flex', flexDirection: 'column' }}>
+            <span className="small muted" style={{ padding: '12px 0 4px', fontWeight: 500 }}>{t(group)}</span>
+            {keys.map((k) => {
               const lim = d.limits[k];
               const changed = Number(val(k)) !== d.defaults[k];
               return (
@@ -183,6 +188,7 @@ function ThresholdsCard() {
                 </div>
               );
             })}
+            </div>))}
           </div>
         )}
       </State>

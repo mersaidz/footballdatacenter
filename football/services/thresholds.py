@@ -20,6 +20,9 @@ class Thresholds:
     vmax_days: int = 7             # …at least once in this many days
     no_session_days: int = 3       # this many days without a session → build up
     returning_days: int = 7        # after an injury ends, "returning" for this many days
+    md1_minutes: int = 60          # MD+1: played this many minutes or more → recovery group, fewer → top-up
+    pct_green: int = 95            # match report: ≥ this % of the player's usual match is green…
+    pct_red: int = 85              # …below this is red, in between amber
 
     @property
     def vmax_share(self) -> float:
@@ -38,6 +41,9 @@ LIMITS: dict[str, tuple[float, float, float]] = {
     'vmax_days': (3, 14, 1),
     'no_session_days': (2, 7, 1),
     'returning_days': (0, 21, 1),
+    'md1_minutes': (30, 90, 5),
+    'pct_green': (85, 100, 1),
+    'pct_red': (60, 95, 1),
 }
 INTS = {f.name for f in fields(Thresholds) if f.type in ('int', int)}
 
@@ -68,6 +74,8 @@ def clean(values: dict) -> dict:
         raise ThresholdError('hold_above', 'below_reduce')
     if th.build_below >= th.hold_above:
         raise ThresholdError('build_below', 'below_hold')
+    if th.pct_red >= th.pct_green:
+        raise ThresholdError('pct_red', 'below_green')
     return out
 
 

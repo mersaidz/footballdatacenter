@@ -134,3 +134,25 @@ def test_unnamed_periods_matched_on_time_and_length(club, team):
     blocks = P.parse('Разминка 15 мин: бег, рондо 15 мин\nОсновная: 6х6 3х4 мин пауза 1 мин, 8х8 20 мин\nЗаключительная: удары 10 мин')
     got = {blocks[i].title: [periods.index(p) for p in ps] for i, ps in match_blocks(blocks, periods).items()}
     assert got == {'Рондо': [0], 'Игра 6х6': [1], 'Игра 8х8': [2], 'Удары': [3]}
+
+
+@pytest.mark.parametrize('named', [True, False])
+def test_md4_groups_apart_drill_cut_in_two_and_runs_between_series(named):
+    """Aug 12 MD-4 as OpenField recorded it: lines working apart, a build-up cut by a break, game series with runs between."""
+    from datetime import datetime, timedelta, timezone as tz
+    from types import SimpleNamespace as N
+    from planning.services import match_blocks
+    t0 = datetime(2026, 8, 12, 10, tzinfo=tz.utc)
+    cut = [('Running', 0, 3), ('Warmup_Ball', 3, 9), ('Acelaration drill', 13, 2), ('Intersectorial_Midfield', 19, 13),
+           ('Intersectorial_Defense', 19, 12), ('Buildup_2ndphase_4+4+3v4+4+2', 37, 12), ('Buildup_2ndphase_4+4+3v4+4+2', 53, 3),
+           ('Game_10v10+gks', 57, 6), ('VAM 70%', 63, 2), ('Game_10v10+gks', 66, 7), ('VAM 70%', 73, 2), ('Game_10v10+gks', 77, 7)]
+    periods = [N(name=n if named else '', start=t0 + timedelta(minutes=a), end=t0 + timedelta(minutes=a + d)) for n, a, d in cut]
+    blocks = P.parse("""Разминка: бег 3 мин, разминка с мячом 10 мин, ускорения 2 мин
+Основная: работа по линиям 12 мин (защита отдельно, полузащита и атака отдельно)
+построение атаки 2-я фаза с завершением 4+4+3 против 4+4+2 средняя треть 15 мин
+игра 10х10+ВР 2/3 поля 3х7 мин, между сериями бег 70% ВАМ 2 мин
+Заключительная: заминка 5 мин""")
+    assert blocks[3].title == 'Работа по линиям' and blocks[4].fmt == '4+4+3х4+4+2' and blocks[4].area == 'средняя треть'
+    assert (blocks[6].part, blocks[6].series, blocks[6].minutes) == ('main', 2, 4.0)       # the runs between the 3 series
+    got = {i: [periods.index(p) for p in ps] for i, ps in match_blocks(blocks, periods).items()}
+    assert got == {0: [0], 1: [1], 2: [2], 3: [3, 4], 4: [5, 6], 5: [7, 9, 11], 6: [8, 10]}

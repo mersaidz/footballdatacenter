@@ -82,22 +82,53 @@ def actual_load(ratio: float | None) -> str | None:
 
 _SYN = [('рондо', 'rondo'), ('квадрат', 'rondo'), ('разминк', 'warm'), ('заминк', 'cool'), ('удар', 'shoot'), ('завершен', 'finish'),
         ('стандарт', 'set'), ('игра', 'game'), ('футбол', 'game'), ('владен', 'possess'), ('спринт', 'sprint'), ('бег', 'run'),
-        ('добор', 'top up'), ('атак', 'attack'), ('оборон', 'defen'), ('передач', 'pass'), ('пас', 'pass'), ('кругов', 'circuit'), ('техник', 'techni')]
+        ('добор', 'top up'), ('атак', 'attack'), ('оборон', 'defen'), ('передач', 'pass'), ('пас', 'pass'), ('кругов', 'circuit'),
+        ('техник', 'techni'), ('ускорени', 'accel'), ('вам', 'vam'), ('построени', 'buildup'), ('реакци', 'reaction'),
+        ('линиям', 'sector'), ('по линиям', 'sector')]
+
+# what a recorded piece is, from its English name in OpenField; plan blocks have their kind from the text
+PERIOD_KINDS = [('set_pieces', r'set ?piece|corner|free ?kick'), ('rondo', r'rondo'), ('warm_up', r'warm'),
+                ('cooldown', r'cool'), ('top_up', r'top ?up'), ('running', r'\brun|vam|jog|aerobic'),
+                ('speed', r'sprint|acc?el|speed'), ('game', r'game|ssg|match|\d+ ?v ?\d+'), ('tactical', r'build|offens|defens|press|tactic|sector')]
+# kinds that can stand for one another (a plan's "игра" is OpenField's "Tactical_Game"; a warm-up may be a run)
+FAMILIES = [{'game', 'tactical', 'possession', 'duels', 'rondo'}, {'running', 'warm_up', 'activation', 'cooldown', 'stretching', 'top_up'},
+            {'speed', 'running', 'warm_up', 'activation'}, {'set_pieces', 'shooting'}, {'technique', 'rondo', 'warm_up', 'game'}]
+BETWEEN = re.compile(r'(?i)^\s*(между сериями|в паузах|в паузе|между играми)')
 
 
 def _norm(name: str) -> str:
-    t = (name or '').lower().replace('х', 'x').replace('v', 'x').replace('_', ' ')
+    t = (name or '').lower().replace('х', 'x').replace('_', ' ')
+    t = re.sub(r'(\d)\s*v\s*(\d)', r'\1x\2', t)
     for ru, en in _SYN:
         t = t.replace(ru, en)
-    return re.sub(r'\s+', ' ', re.sub(r'[^a-zа-яё0-9x ]', ' ', t)).strip()
+    return re.sub(r'\s+', ' ', re.sub(r'[^a-zа-яё0-9x+ ]', ' ', t)).strip()
+
+
+def period_kind(period) -> str:
+    name = (period.name or '').lower().replace('_', ' ')
+    return next((k for k, rx in PERIOD_KINDS if re.search(rx, name)), '')
+
+
+def _kinds_agree(block_kind: str, pkind: str) -> bool | None:
+    if not block_kind or not pkind:
+        return None
+    if block_kind == pkind:
+        return True
+    return any(block_kind in f and pkind in f for f in FAMILIES)
 
 
 def _similar(block, period) -> float:
     a, b = _norm(f'{block.title} {block.fmt}'), _norm(period.name)
     score = SequenceMatcher(None, a, b).ratio()
-    if block.fmt and re.sub(r'[^0-9x]', '', _norm(block.fmt).split('+')[0]) in re.sub(r'\s', '', b):
+    fmt = re.sub(r'[^0-9x+]', '', _norm(block.fmt))
+    if fmt and fmt.split('+')[0] in re.sub(r'\s', '', b):
         score += 0.4
-    return min(score, 1.0)
+    agree = _kinds_agree(block.kind, period_kind(period))
+    if agree is True:
+        score += 0.25
+    elif agree is False:
+        score -= 0.5                                  # «заминка» is never «Game_10v10»
+    return max(min(score, 1.0), -0.5)
 
 
 GENERIC_NAME = re.compile(r'(?i)^\s*(?:period|drill|activity|split|part|session|block|период|упражнение|часть)?\s*[#№]?\s*\d*\s*$')
@@ -108,35 +139,54 @@ def _named(period) -> bool:
     return bool(period.name) and not GENERIC_NAME.match(period.name)
 
 
+def _mins(p) -> float:
+    return (p.end - p.start).total_seconds() / 60
+
+
+def _same_drill(first, nxt, rep) -> bool:
+    if _named(first) and _named(nxt):
+        return _norm(nxt.name) == _norm(first.name)
+    rep = float(rep) if rep else _mins(first)
+    return abs(_mins(nxt) - rep) <= max(3, 0.35 * rep)
+
+
 def match_blocks(blocks, periods) -> dict[int, list[ActivityPeriod]]:
     """
     Plan blocks to recorded pieces of the session, keeping the order. What decides:
-      - the name, when the club names its drills in OpenField (rondo ~ "Rondo 5v2", 8х8 ~ "SSG 8v8");
-      - when it fits the plan: the block's start (minutes planned before it, pauses included) against the piece's start;
+      - the name, when the club names its drills in OpenField (rondo ~ "Rondo 5v2", 8х8 ~ "SSG 8v8"),
+        and that the kind of work agrees (a cool-down is never a game);
+      - when it fits the plan: the block's start (planned minutes before it, pauses included), re-anchored on
+        every match so one long drill doesn't push the rest of the day out of place;
       - the length.
-    Unnamed pieces are matched on time and length alone, so a club that only splits the session still gets drill by drill.
+    A block also takes: the pieces of its other series ("3х7 мин" recorded as three pieces), pieces running
+    at the same time (defence and attack apart), and, with "между сериями бег", the runs between the series.
+    Unnamed pieces are matched on time and length alone.
     """
     if not periods:
         return {}
     t0 = periods[0].start
     offsets, clock = {}, 0.0
     for i, b in enumerate(blocks):
-        if b.part == 'gym':
+        if b.part == 'gym' or BETWEEN.match(b.text or ''):
             continue
         offsets[i] = clock
-        clock += float(b.minutes or 0) + float(b.rest_min or 0)
+        clock += float(b.minutes or 0) + float(b.rest_min or 0) * max((b.series or 1) - 1, 0)
+        nxt = blocks[i + 1] if i + 1 < len(blocks) else None
+        if nxt is not None and BETWEEN.match(nxt.text or '') and nxt.minutes:
+            clock += float(nxt.minutes)
     timed = clock > 0
-    out, start, extra_parts = {}, 0, {}
+    out, start, drift, used = {}, 0, 0.0, set()
     for i, b in enumerate(blocks):
-        if b.part == 'gym':
+        if i not in offsets or i in out:
             continue
         best, best_j, best_score = None, None, 0.0
         for j in range(start, min(start + 4, len(periods))):
             p = periods[j]
-            mins = (p.end - p.start).total_seconds() / 60
-            dur = 1 - min(1, abs(float(b.minutes) - mins) / max(float(b.minutes), mins, 1)) if b.minutes else 0.3
+            if id(p) in used:
+                continue
+            dur = 1 - min(1, abs(float(b.minutes) - _mins(p)) / max(float(b.minutes), _mins(p), 1)) if b.minutes else 0.3
             at = (p.start - t0).total_seconds() / 60
-            align = 1 - min(1, abs(offsets[i] - at) / 15) if timed and b.minutes else 0.3
+            align = 1 - min(1, abs(offsets[i] + drift - at) / 15) if timed and b.minutes else 0.3
             if _named(p):
                 score = 0.5 * _similar(b, p) + 0.3 * dur + 0.2 * align
             else:
@@ -144,24 +194,45 @@ def match_blocks(blocks, periods) -> dict[int, list[ActivityPeriod]]:
             score -= 0.08 * (j - start)
             if score > best_score:
                 best, best_j, best_score = p, j, score
-        if best is not None and best_score >= 0.35:
-            out[i] = best
-            start = best_j + 1
-            # "3х10 мин": OpenField often records each series as its own piece; take the next ones that look the same
-            for _ in range((b.series or 1) - 1):
-                if start >= len(periods):
-                    break
-                nxt = periods[start]
-                if _named(best) and _named(nxt):
-                    same = _norm(nxt.name) == _norm(best.name)
-                else:
-                    rep = float(b.rep_min) if b.rep_min else (best.end - best.start).total_seconds() / 60
-                    same = abs((nxt.end - nxt.start).total_seconds() / 60 - rep) <= max(3, 0.35 * rep)
-                if not same:
-                    break
-                extra_parts.setdefault(i, []).append(nxt)
-                start += 1
-    return {i: [p] + extra_parts.get(i, []) for i, p in out.items()}
+        if best is None or best_score < 0.35:
+            continue
+        group = [best]
+        used.add(id(best))
+        # pieces that ran at the same time (groups working apart)
+        for p in periods:
+            if id(p) not in used and abs((p.start - best.start).total_seconds()) <= 120 and p.end > best.start:
+                group.append(p)
+                used.add(id(p))
+        k = periods.index(max(group, key=lambda p: p.end)) + 1
+        between = blocks[i + 1] if i + 1 < len(blocks) and BETWEEN.match(blocks[i + 1].text or '') else None
+        runs = []
+        # the other series, with the runs between them when the plan says so
+        for _ in range((b.series or 1) - 1):
+            if between is not None and k < len(periods) and id(periods[k]) not in used and not _same_drill(best, periods[k], float(b.rep_min) if b.rep_min else None):
+                runs.append(periods[k])
+                used.add(id(periods[k]))
+                k += 1
+            if k >= len(periods) or id(periods[k]) in used or not _same_drill(best, periods[k], float(b.rep_min) if b.rep_min else None):
+                break
+            group.append(periods[k])
+            used.add(id(periods[k]))
+            k += 1
+        # a drill cut in two by a break («Buildup 12′» + «Buildup 3′», or two unnamed pieces) while the plan said 15 minutes
+        while (b.minutes and not b.series and k < len(periods) and id(periods[k]) not in used
+               and float(b.minutes) - sum(_mins(p) for p in group) >= 2
+               and sum(_mins(p) for p in group) + _mins(periods[k]) <= float(b.minutes) * 1.2 + 2
+               and ((_named(best) and _named(periods[k]) and _norm(periods[k].name) == _norm(best.name))
+                    or (not _named(best) and not _named(periods[k])
+                        and (periods[k].start - max(p.end for p in group)).total_seconds() <= 300))):
+            group.append(periods[k])
+            used.add(id(periods[k]))
+            k += 1
+        out[i] = group
+        if runs:
+            out[i + 1] = runs
+        drift = (best.start - t0).total_seconds() / 60 - offsets[i]
+        start = k
+    return out
 
 
 def _piece(n: int) -> str:
@@ -181,6 +252,40 @@ def drill_periods(session) -> list:
             continue
         out.append(p)
     return out
+
+
+def _pieces_summary(ps, periods, by_period) -> dict:
+    """Several pieces as one drill: pieces at the same time are one slot (players weighted), slots in a row add up."""
+    slots = []
+    for p in sorted(ps, key=lambda p: p.start):
+        if slots and p.start < slots[-1]['end']:
+            slots[-1]['ps'].append(p)
+            slots[-1]['end'] = max(slots[-1]['end'], p.end)
+        else:
+            slots.append({'start': p.start, 'end': p.end, 'ps': [p]})
+    mins, tot, players = 0.0, {'dist': 0.0, 'hsr': 0.0, 'ad': 0.0}, 0
+    measured = False
+    for sl in slots:
+        rows = [x for p in sl['ps'] for x in by_period[p.pk]]
+        mins += (sl['end'] - sl['start']).total_seconds() / 60
+        players = max(players, len({x.player_id for x in rows}))
+        a = _team_avg(rows, set()) if rows else None
+        if a:
+            measured = True
+            for k in tot:
+                tot[k] += a[k]
+    first = min(ps, key=lambda p: p.start)
+    names = []
+    for p in sorted(ps, key=lambda p: p.start):
+        n = p.name or _piece(periods.index(p) + 1)
+        if n not in names:
+            names.append(n)
+    name = ' + '.join(names[:2]) + (' …' if len(names) > 2 else '')
+    return {'id': first.pk, 'name': name + (f' ×{len(ps)}' if len(ps) > 1 and len(names) == 1 else ''), 'parts': len(ps),
+            'minutes': round(mins), 'players': players,
+            'm_min': round(tot['dist'] / mins) if measured and mins else None,
+            'hsr_min': round(tot['hsr'] / mins, 1) if measured and mins else None,
+            'ad_min': round(tot['ad'] / mins, 2) if measured and mins else None}
 
 
 def fact(plan: TrainingPlan, blocks=None) -> dict | None:
@@ -214,15 +319,7 @@ def fact(plan: TrainingPlan, blocks=None) -> dict | None:
         ps = pairs.get(i)
         row = {'title': b.title or b.text[:40], 'part': b.part, 'planned_min': float(b.minutes) if b.minutes else None, 'period': None}
         if ps:
-            mins = sum((p.end - p.start).total_seconds() / 60 for p in ps)
-            avgs = [a for a in (_team_avg(by_period[p.pk], set()) for p in ps if by_period[p.pk]) if a]
-            tot = {k: sum(a[k] for a in avgs) for k in ('dist', 'hsr', 'ad')} if avgs else None
-            name = ps[0].name or _piece(periods.index(ps[0]) + 1)
-            row['period'] = {'id': ps[0].pk, 'name': name + (f' ×{len(ps)}' if len(ps) > 1 else ''), 'parts': len(ps),
-                             'minutes': round(mins), 'players': max((a['players'] for a in avgs), default=0),
-                             'm_min': round(tot['dist'] / mins) if tot and mins else None,
-                             'hsr_min': round(tot['hsr'] / mins, 1) if tot and mins else None,
-                             'ad_min': round(tot['ad'] / mins, 2) if tot and mins else None}
+            row['period'] = _pieces_summary(ps, periods, by_period)
         rows.append(row)
     used = {p.pk for ps in pairs.values() for p in ps}
     extra = [{'name': p.name or _piece(periods.index(p) + 1), 'minutes': round((p.end - p.start).total_seconds() / 60)} for p in periods if p.pk not in used]

@@ -35,13 +35,13 @@ SECTION_RE = re.compile(_HEAD + r'\s*(?:\(\s*(?P<hmin>\d+)\s*мин\w*\s*\)\s*[:
 KINDS = [   # first match wins, order matters
     ('gym', r'зал\b|тренаж|станци|штанг|силов\w* (?:трен|работ)'),
     ('set_pieces', r'стандарт|угловы|штрафн\w* удар'),
-    ('shooting', r'удар\w* по ворот|завершени|удары'),
+    ('shooting', r'удар\w* по ворот|^завершени|удары'),
     ('rondo', r'рондо|квадрат|rondo'),
     ('game', r'\bигр\w*|футбол|двусторон'),
     ('possession', r'владени|possession'),
     ('duels', r'единоборств|1\s*' + X + r'\s*1'),
     ('speed', r'спринт|ускорени|скорост|рывк'),
-    ('tactical', r'атак|оборон|прессинг|позицион|тактик|стенк'),
+    ('tactical', r'атак|оборон|прессинг|позицион|тактик|стенк|построени|по линиям|линиям'),
     ('technique', r'техник|передач|пас\b|ведени|контрол'),
     ('stretching', r'стретч|растяж|stretch'),
     ('cooldown', r'заминк|cool[\s-]?down'),
@@ -56,12 +56,13 @@ RE_SERIES_BY = re.compile(r'(\d+)\s*сери\w*(?:\s+по\s+(' + NUM + r')\s*м�
 RE_TIME = re.compile(r'врем\w*\s*[:\-]?\s*(' + NUM + r')\s*мин', re.I)                       # ВРЕМЯ: 25мин
 RE_MIN = re.compile(r'(?<![\d' + X[1:-1] + r'])(' + NUM + r')\s*(?:мин|минут|min)\w*', re.I)
 RE_REST = re.compile(r'(?:пауз\w*|отдых\w*)[^\d]{0,25}?(' + NUM + r')\s*(мин|сек)', re.I)
-RE_FMT = re.compile(r'(?<![\d/])(\d{1,2})\s*' + X + r'\s*(\d{1,2})(?:\s*' + X + r'\s*\d{1,2})*'
+RE_FMT = re.compile(r'(?<![\d/+])(\d{1,2}(?:\+\d{1,2})*)\s*' + X + r'\s*(\d{1,2}(?:\+\d{1,2})*)(?:\s*' + X + r'\s*\d{1,2})*'
                     r'(?!\d|\s*(?:мин|сек|м\b|м(?=\s|$|[,.;)])|метр|min|m\b))'
                     r'(\s*\+\s*(?:\d+\s*)?(?:вр\w*|вратар\w*|gk|джокер\w*|нейтрал\w*|\d+))?', re.I)
 RE_AREA = re.compile(r'(\d{1,3})\s*' + X + r'\s*(\d{1,3})\s*(?:м\b|м(?=\s|$|[,.;)])|метр)', re.I)
 RE_AREA_WORDS = re.compile(r'(1/2|2/3|3/4|1/3|1/4|половин\w*|полное|всё|все|стандартн\w*|треть|две трети|четверт\w*)\s+пол\w*|'
-                           r'от штрафн\w* до штрафн\w*|штрафн\w* площад\w*', re.I)
+                           r'от штрафн\w* до штрафн\w*|штрафн\w* площад\w*|(?:средн|перв|последн|финальн)\w* трет\w*|'
+                           r'центральн\w* круг\w*', re.I)
 RE_HR = re.compile(r'(?:чсс|пульс)\D{0,20}?(\d{3})', re.I)
 RE_CLOCK = re.compile(r'(\d{1,2})[.:](\d{2})\s*[-–—]\s*(\d{1,2})[.:](\d{2})')
 STARTS_FMT = re.compile(r'^\s*\d{1,2}\s*' + X + r'\s*\d{1,2}(?!\d|\s*(?:мин|сек|м\b))', re.I)
@@ -101,6 +102,7 @@ def _normalize(text: str) -> str:
     t = text.replace('\r', '')
     t = re.sub(r'(?<![хx×\d])(\d+)\s+на\s+(\d+)(?![\dхx×]|\s*м)', r'\1х\2', t, flags=re.I)   # 10 на 10 → 10х10, not «8х8 на 40х30м»
     t = re.sub(r'(\d)\s*[x×]\s*(\d)', r'\1х\2', t)                            # Latin x → х
+    t = re.sub(r'(\d+(?:\+\d+)*)\s+(?:против|vs\.?|v)\s+(\d+(?:\+\d+)*)', r'\1х\2', t, flags=re.I)   # 4+4+3 против 4+4+2
     return t
 
 
@@ -111,7 +113,7 @@ def _chunks(line: str) -> list[str]:
     for p in parts:
         if not p or not p.strip():
             continue
-        for c in p.split(','):
+        for c in re.split(r',(?![^()]*\))', p):            # a comma inside (…) is part of the drill
             if not c.strip():
                 continue
             if out and CONTINUES.match(c) and not STARTS_FMT.match(c):
@@ -124,8 +126,10 @@ def _chunks(line: str) -> list[str]:
 def _title(text: str) -> str:
     words = re.split(r'\s+', re.sub(r'[*(].*$', '', text).strip())
     keep = []
-    for w in words:
-        if re.match(r'^\d', w) or re.match(r'^(?:по|чсс|пульс|время|пауза)$', w, re.I):
+    for k, w in enumerate(words):
+        nxt = words[k + 1] if k + 1 < len(words) else ''
+        if re.match(r'^\d', w) or re.match(r'^(?:чсс|пульс|время|пауза|между)$', w, re.I) or \
+                (w.lower() == 'по' and re.match(r'^\d', nxt)):
             break
         keep.append(w)
         if len(keep) == 5:
@@ -172,9 +176,13 @@ def read_block(text: str, part: str) -> Block:
         else:
             b.area = f'{m.group(1)}х{m.group(2)} м'
     elif m := RE_AREA_WORDS.search(low):
-        b.area = m.group(0)
+        a = m.group(0)
+        b.area = 'центральный круг' if a.startswith('центральн') else re.sub(r'^(\w+?)(?:ей|ая|ую|ой)\s+трет\w*$', lambda g: {
+            'средн': 'средняя', 'перв': 'первая', 'последн': 'последняя', 'финальн': 'финальная'}.get(g.group(1), g.group(1)) + ' треть', a)
     if m := RE_HR.search(low):
         b.hr_max = int(m.group(1))
+    if re.match(r'^\s*(?:между сериями|в паузах|в паузе|между играми)', low):
+        b.extra['between'] = True                   # done in the rests of the drill before it
     b.title = _title(b.text) or (b.fmt and f'Игра {b.fmt}') or ('Тренажёрный зал' if b.kind == 'gym' else '')
     if b.fmt and b.title and len(b.title.split()) <= 2 and b.fmt not in b.title:      # «Игра» → «Игра 8х8+ВР»
         b.title = f'{b.title} {b.fmt}'
@@ -183,7 +191,7 @@ def read_block(text: str, part: str) -> Block:
 
 def parse(text: str) -> list[Block]:
     blocks: list[Block] = []
-    part, saw_header = None, False
+    part, saw_header, part_minutes = None, False, {}
     for raw in _normalize(text or '').split('\n'):
         line = raw.strip()
         if not line:
@@ -192,6 +200,8 @@ def parse(text: str) -> list[Block]:
         if m and m.group(1):
             part = next(k for k, _ in PART_HEADERS if m.group(k))
             saw_header = True
+            if m.group('hmin') or m.group('hmin2'):
+                part_minutes[part] = float(m.group('hmin') or m.group('hmin2'))
             rest = line[m.end():]
             if not rest.strip():
                 hmin = m.group('hmin2')
@@ -208,6 +218,16 @@ def parse(text: str) -> list[Block]:
                 continue
             b = read_block(chunk, part or 'main')
             hdr = HEADER_RE.match(chunk)
+            if b.extra.get('between') and blocks:
+                # «между сериями бег 2 мин» after «игра 3х7 мин»: two runs of 2 minutes, in the same part
+                prev = blocks[-1]
+                b.part, b.fixed = prev.part, True
+                b.title = (_title(re.sub(r'(?i)^\s*(между сериями|в паузах|в паузе|между играми)\s*', '', b.text)) or b.title)
+                if prev.series and prev.series > 1 and b.minutes:
+                    b.series, b.rep_min = prev.series - 1, b.minutes
+                    b.minutes = round(b.series * b.rep_min, 1)
+                blocks.append(b)
+                continue
             if hdr and hdr.group(1):                                    # "разминка", "заминка 10 мин" as an item
                 b.part = next(k for k, _ in PART_HEADERS if hdr.group(k))
                 b.fixed = True
@@ -219,7 +239,20 @@ def parse(text: str) -> list[Block]:
                 b.fixed = True
             blocks.append(b)
     _guess_parts(blocks)
+    _share_part_minutes(blocks, part_minutes)
     return blocks
+
+
+def _share_part_minutes(blocks: list[Block], part_minutes: dict) -> None:
+    """«Разминка 10 мин: бег, разминка, реакция 5 мин» — the 5 minutes left go to the items without minutes (estimated)."""
+    for part, total in part_minutes.items():
+        mine = [b for b in blocks if b.part == part]
+        known = sum(b.minutes or 0 for b in mine)
+        empty = [b for b in mine if not b.minutes]
+        if empty and total > known:
+            for b in empty:
+                b.minutes = round((total - known) / len(empty), 1)
+                b.extra['estimated'] = True
 
 
 def _guess_parts(blocks: list[Block]) -> None:

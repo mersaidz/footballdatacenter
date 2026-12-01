@@ -17,6 +17,7 @@ from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSess
 from football.services import performance as perf
 
 from . import kit
+from .columns import MAX_PDF, columns, default_metrics, one
 from .daily import INK, MUTED
 
 TEXTS = {
@@ -29,12 +30,13 @@ TEXTS = {
         'c_ad': 'Уск.+торм.', 'c_pl': 'PL', 'c_vmax': 'Vmax, км/ч', 'c_rpe': 'RPE', 'c_srpe': 'sRPE', 'c_match_pct': '% матча',
         'c_drill': 'Упражнение', 'c_players_n': 'Игроков', 'c_mmin': 'м/мин', 'c_hsr_min': 'HSR м/мин', 'c_ad_min': 'Уск.+торм./мин',
         'c_pl_min': 'PL/мин', 'c_role': 'Тип',
-        'players_hint': '% матча — к собственной матчевой нагрузке игрока за 90 минут (его матчи от 45′). Vmax в скобках — % от его лучшей скорости.',
+        'players_hint': 'Показатели — из выбранного набора метрик. Под дистанцией и HSR — % от собственной матчевой нагрузки игрока за 90 минут (его матчи от 45′), под Vmax — % от его лучшей скорости.',
         'drills_hint': 'Средние по игрокам в упражнении. Интенсивность в минуту сравнима между упражнениями разной длины.',
         'partial': 'часть тренировки', 'alternate': 'индивидуально',
         'gk_note': 'Вратари отдельно: их нагрузку описывают PlayerLoad и нырки, а не беговые метрики.',
         'no_drills': 'В OpenField тренировка не разбита на упражнения.',
         'md_none': 'без привязки к матчу', 'sheet_drills': 'Упражнения', 'min_unit': 'мин',
+        'more_in_excel': 'Ещё {n} показателей набора — в Excel.',
     },
     'en': {
         'title': 'Training session report', 'team': 'Team', 'players': 'Players', 'drills': 'Drills',
@@ -45,12 +47,13 @@ TEXTS = {
         'c_ad': 'Acc+Dec', 'c_pl': 'PL', 'c_vmax': 'Vmax, km/h', 'c_rpe': 'RPE', 'c_srpe': 'sRPE', 'c_match_pct': '% match',
         'c_drill': 'Drill', 'c_players_n': 'Players', 'c_mmin': 'm/min', 'c_hsr_min': 'HSR m/min', 'c_ad_min': 'Acc+Dec/min',
         'c_pl_min': 'PL/min', 'c_role': 'Type',
-        'players_hint': '% of a match: against the player’s own match load per 90 minutes (his matches of 45′+). Vmax in brackets: % of his best speed.',
+        'players_hint': 'Measures from the chosen metric set. Under distance and HSR: % of the player’s own match load per 90 minutes (his matches of 45′+); under Vmax: % of his best speed.',
         'drills_hint': 'Averages of the players in the drill. Per-minute intensity compares drills of different length.',
         'partial': 'part of the session', 'alternate': 'individual',
         'gk_note': 'Keepers apart: PlayerLoad and dives describe their load, not running.',
         'no_drills': 'The session is not split into drills in OpenField.',
         'md_none': 'not tied to a match', 'sheet_drills': 'Drills', 'min_unit': 'min',
+        'more_in_excel': '{n} more measures of the set are in Excel.',
     },
 }
 ROLE_TEXT = {'ru': {'warm_up': 'разминка', 'drill': 'упражнение', 'top_up': 'добор', 'recovery': 'восстановление', 'rehab': 'реабилитация',
@@ -73,10 +76,11 @@ def _team_mean(loads, gk) -> dict | None:
     return {k: mean(_v(pl)[k] for pl in full) for k in ('dist', 'hsr', 'spr', 'ad', 'pl')} | {'n': len(full)}
 
 
-def build(team, session: TrainingSession, lang: str) -> dict:
+def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
     from wellness.services import rpe_for_session
 
     w = kit.TextsWords(lang, TEXTS, team.club)
+    cols = columns(metrics or default_metrics(team.club))
     day = session.start.date()
     gk = perf.goalkeepers(team)
     loads = list(PlayerLoad.objects.filter(training_session=session).select_related('player'))
@@ -118,7 +122,8 @@ def build(team, session: TrainingSession, lang: str) -> dict:
                        'ad': round(v['ad'] / own_ad * 100) if own_ad else None},
                'vmax': vmax, 'vmax_pct': round(vmax / best[p.pk] * 100) if vmax and best.get(p.pk) else None,
                'rpe': (rpe.get(p.pk) or {}).get('rpe'), 'srpe': (rpe.get(p.pk) or {}).get('srpe'),
-               'note': w(pl.participation) if pl.participation in ('partial', 'alternate') else '', 'gk': p.pk in gk}
+               'note': w(pl.participation) if pl.participation in ('partial', 'alternate') else '', 'gk': p.pk in gk,
+               'cols': one(pl, cols)}
         (keepers if row['gk'] else rows).append(row)
     rows.sort(key=lambda r: (bool(r['note']), -r['v']['dist']))
     keepers.sort(key=lambda r: r['n'] or 99)
@@ -140,7 +145,7 @@ def build(team, session: TrainingSession, lang: str) -> dict:
     return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session, 'date': day,
             'md': session.md_code, 'duration': round((end - session.start).total_seconds() / 60),
             'team_kpi': team_kpi, 'full_n': now['n'] if now else 0, 'usual_sessions': usual['sessions'] if usual else 0,
-            'rows': rows, 'keepers': keepers, 'drills': drills,
+            'rows': rows, 'keepers': keepers, 'drills': drills, 'cols': cols,
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
 
 
@@ -149,7 +154,8 @@ def pdf(data: dict) -> bytes:
     from reportlab.platypus import Paragraph, Spacer
 
     st, w, C = kit.styles(), data['w'], colors.HexColor
-    width = kit.page_width()
+    wide = len(data['cols'][:MAX_PDF]) > 7
+    width = kit.page_width(landscape_page=wide)
     s, d = data['session'], data['date']
     sub = f"{w.weekday(d)}, {d.strftime('%d.%m.%Y')} · {data['md'] or w('md_none')} · {data['duration']} {w('min_unit')}"
     story = [kit.header(st, width, data['logo'], w('title'), s.name or '', sub, data['club']), Spacer(1, 10)]
@@ -168,25 +174,30 @@ def pdf(data: dict) -> bytes:
               kit.tiles(st, width, [tile('dist', ' м'), tile('hsr', ' м'), tile('spr', ' м'), tile('ad', ''), tile('pl', '')]),
               Spacer(1, 3), Paragraph(w('tiles_hint', n=data['full_n']), st['small']), Spacer(1, 10)]
 
-    def num_pct(v, pct):
-        txt = w.num(v)
-        if pct is not None:
-            txt += f"<br/><font color='{MUTED}' size='7'>{pct}%</font>"
-        return Paragraph(txt, st['right'])
-    head = [w('c_no'), w('c_player'), w('c_min'), w('c_dist'), w('c_hsr'), w('c_spr'), w('c_ad'), w('c_pl'), w('c_vmax'), w('c_rpe'), w('c_srpe')]
+    # players: the columns of the chosen metric set; % of his match under distance and HSR, % of his best under Vmax
+    cols = data['cols'][:MAX_PDF]
+    under = {'total_distance': lambda r: None if r['gk'] else r['pct']['dist'],
+             'hsr_distance': lambda r: None if r['gk'] else r['pct']['hsr'], 'max_speed': lambda r: r['vmax_pct']}
+    head = [w('c_no'), w('c_player')] + [c['title'] for c in cols] + [w('c_rpe'), w('c_srpe')]
     body = [[Paragraph(h, st['th'] if i < 2 else st['th_r']) for i, h in enumerate(head)]]
-    all_rows = data['rows'] + data['keepers']
-    for r in all_rows:
+    for r in data['rows'] + data['keepers']:
         name = r['name'] + (f"<br/><font color='{MUTED}' size='7'>{r['note']}</font>" if r['note'] else '')
-        vmax = w.num(r['vmax'], 1) + (f"<br/><font color='{MUTED}' size='7'>{r['vmax_pct']}%</font>" if r['vmax_pct'] else '')
-        body.append([Paragraph(str(r['n'] or ''), st['small']), Paragraph(name, st['bold']), Paragraph(f"{r['min']}′", st['right']),
-                     num_pct(r['v']['dist'], None if r['gk'] else r['pct']['dist']),
-                     num_pct(r['v']['hsr'], None if r['gk'] else r['pct']['hsr']), Paragraph(w.num(r['v']['spr']), st['right']),
-                     num_pct(r['v']['ad'], None if r['gk'] else r['pct']['ad']), Paragraph(w.num(r['v']['pl']), st['right']),
-                     Paragraph(vmax, st['right']), Paragraph(str(r['rpe'] or '—'), st['right']), Paragraph(w.num(r['srpe']), st['right'])])
+        cells = []
+        for c, v in zip(cols, r['cols']):
+            txt = w.num(v, c['decimals'])
+            pct = under[c['key']](r) if c['key'] in under else None
+            if pct is not None:
+                txt += f"<br/><font color='{MUTED}' size='7'>{pct}%</font>"
+            cells.append(Paragraph(txt, st['right']))
+        body.append([Paragraph(str(r['n'] or ''), st['small']), Paragraph(name, st['bold'])] + cells +
+                    [Paragraph(str(r['rpe'] or '—'), st['right']), Paragraph(w.num(r['srpe']), st['right'])])
     gk_row = [len(data['rows']) + 1] if data['keepers'] and data['rows'] else []
+    rest = 1 - 0.05 - 0.2
+    frac = [0.05, 0.2] + [rest * 0.86 / len(cols)] * len(cols) + [rest * 0.06, rest * 0.08]
     story += [Paragraph(w('players'), st['h2']), Spacer(1, 2), Paragraph(w('players_hint'), st['small']), Spacer(1, 4),
-              kit.table(body, width, [0.05, 0.22, 0.06, 0.1, 0.09, 0.09, 0.1, 0.08, 0.09, 0.05, 0.07], rule_rows=gk_row)]
+              kit.table(body, width, frac, rule_rows=gk_row)]
+    if len(data['cols']) > MAX_PDF:
+        story += [Spacer(1, 3), Paragraph(w('more_in_excel', n=len(data['cols']) - MAX_PDF), st['small'])]
     if data['keepers']:
         story += [Spacer(1, 3), Paragraph(w('gk_note'), st['small'])]
 
@@ -206,7 +217,7 @@ def pdf(data: dict) -> bytes:
                   kit.table(body, width, [0.27, 0.11, 0.07, 0.08, 0.1, 0.09, 0.1, 0.1, 0.08])]
     else:
         story.append(Paragraph(w('no_drills'), st['small']))
-    return kit.build_pdf(story, w, f"{w('title')} {d.isoformat()}", data['generated'])
+    return kit.build_pdf(story, w, f"{w('title')} {d.isoformat()}", data['generated'], landscape_page=wide)
 
 
 def xlsx(data: dict) -> bytes:
@@ -214,11 +225,10 @@ def xlsx(data: dict) -> bytes:
 
     w = data['w']
     wb = Workbook()
-    head = [w('c_no'), w('c_player'), w('c_min'), w('c_dist'), w('c_match_pct'), w('c_hsr'), w('c_match_pct'), w('c_spr'),
-            w('c_ad'), w('c_match_pct'), w('c_pl'), w('c_vmax'), '% Vmax', w('c_rpe'), w('c_srpe')]
-    rows = [[r['n'], r['name'] + (f" ({r['note']})" if r['note'] else ''), r['min'], round(r['v']['dist']), r['pct']['dist'],
-             round(r['v']['hsr']), r['pct']['hsr'], round(r['v']['spr']), round(r['v']['ad']), r['pct']['ad'], round(r['v']['pl']),
-             r['vmax'], r['vmax_pct'], r['rpe'], r['srpe']] for r in data['rows'] + data['keepers']]
+    head = [w('c_no'), w('c_player')] + [c['title'] for c in data['cols']] + [f"{w('c_dist')} {w('c_match_pct')}",
+                                                                          f"{w('c_hsr')} {w('c_match_pct')}", '% Vmax', w('c_rpe'), w('c_srpe')]
+    rows = [[r['n'], r['name'] + (f" ({r['note']})" if r['note'] else '')] + r['cols'] +
+            [r['pct']['dist'], r['pct']['hsr'], r['vmax_pct'], r['rpe'], r['srpe']] for r in data['rows'] + data['keepers']]
     caption = f"{w('title')}: {data['session'].name}, {data['date'].strftime('%d.%m.%Y')} ({data['md'] or w('md_none')})"
     kit.sheet(wb, w('players'), head, rows, first=True, caption=caption)
     if data['drills']:

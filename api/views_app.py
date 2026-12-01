@@ -190,7 +190,11 @@ class SessionReportView(_LoadView):
         s = get_object_or_404(TrainingSession, club=self.club, pk=pk)
         if s.session_type == 'match':
             raise NotFound()
-        data = report.build(s.team, s, _lang(request))
+        from django.utils import translation
+        lang = _lang(request)
+        with translation.override(lang):
+            metrics, _d, _m = metric_columns(self.club, request.user, request.query_params)
+            data = report.build(s.team, s, lang, metrics)
         return _file(report.pdf(data) if fmt == 'pdf' else report.xlsx(data), fmt, f'session-{s.start.date().isoformat()}')
 
 
@@ -202,7 +206,11 @@ class WeeklyReportView(_LoadView):
 
         if fmt not in ('pdf', 'xlsx'):
             raise NotFound()
-        data = weekly.build(_team(self), _date(request.query_params.get('date')), _lang(request))
+        from django.utils import translation
+        lang = _lang(request)
+        with translation.override(lang):
+            metrics, _d, _m = metric_columns(self.club, request.user, request.query_params)
+            data = weekly.build(_team(self), _date(request.query_params.get('date')), lang, metrics)
         return _file(weekly.pdf(data) if fmt == 'pdf' else weekly.xlsx(data), fmt, f"week-{data['start'].isoformat()}")
 
 

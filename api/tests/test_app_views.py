@@ -261,3 +261,24 @@ def test_weekly_report(make_member, club, season):
     r = coach.get(u(club, f'reports/week.pdf?date={day.isoformat()}'))
     assert r.status_code == 200 and r.content[:4] == b'%PDF' and f'week-{data["start"].isoformat()}' in r['Content-Disposition']
     assert coach.get(u(club, 'reports/week.xlsx')).status_code == 200
+
+
+def test_reports_print_the_chosen_metric_set(make_member, club, season):
+    from metrics.models import MetricSet
+    from metrics.services import ensure_core_metrics
+    from reports import session as report, weekly
+    from reports.columns import default_metrics
+    team, sessions, _ = season
+    ensure_core_metrics(club)
+    defs = [d for d in default_metrics(club) if d.key in ('duration', 'player_load')]
+    data = report.build(team, sessions[-3], 'ru', defs)
+    assert [c['key'] for c in data['cols']] == ['duration', 'player_load'] and data['rows'][0]['cols'] == [75.0, 500.0]
+    week = weekly.build(team, sessions[29].start.date(), 'ru', defs)
+    assert week['rows'][0]['cols'][1] == 500.0 * week['rows'][0]['sessions']          # PlayerLoad adds up over the week
+    user, coach = make_member(club, 'head_coach')
+    ms = MetricSet.objects.create(club=club, owner=user, name='Mine', metric_keys=['duration', 'player_load'])
+    r = coach.get(u(club, f'reports/session/{sessions[-3].pk}.xlsx?metric_set={ms.pk}'))
+    from io import BytesIO
+    from openpyxl import load_workbook
+    ws = load_workbook(BytesIO(r.content)).active
+    assert [ws.cell(row=3, column=c).value for c in (3, 4)] == ['Мин', 'PL, у.е.']

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { clubPath, download, useApi } from '../api';
+import { clubPath, download, MetricSetItem, useApi } from '../api';
 import { DEMO } from '../demo';
 import { day, getLang, num, t, weekday } from '../i18n';
 import { Icon, ICONS, Seg, State } from '../components/ui';
@@ -18,6 +18,8 @@ const heat = (v: number | null | undefined) => v == null ? {} : { background: `r
 export default function Microcycle() {
   const [match, setMatch] = useState('');
   const [metric, setMetric] = useState<M>('dist');
+  const sets = useApi<MetricSetItem[]>(DEMO ? null : clubPath('metric-sets/'));
+  const [setId, setSetId] = useState('default');
   const q = useApi<Cycle>(clubPath(`microcycle/${match ? `?match=${match}` : ''}`), [match]);
   const c = q.data;
   const opts: { value: M; label: string }[] = [{ value: 'dist', label: t('m_dist') }, { value: 'hsr', label: t('m_hsr') }, { value: 'spr', label: t('m_spr') }, { value: 'acc', label: t('m_acc') }];
@@ -28,9 +30,15 @@ export default function Microcycle() {
         {c && <select className="input" aria-label={t('week_into')} value={match || c.match?.session_id || ''} onChange={(e) => setMatch(e.target.value)}>
           {c.matches.map((m) => <option key={m.session_id} value={m.session_id}>{day(m.date)} · {m.name}</option>)}
         </select>}
+        {c?.match && !DEMO && (sets.data?.length ?? 0) > 0 && (
+          <select className="input" aria-label={t('metric_view')} title={t('report_metrics_hint')} value={setId} onChange={(e) => setSetId(e.target.value)}>
+            <option value="default">{t('report_metrics_default')}</option>
+            {sets.data!.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        )}
         {c?.match && !DEMO && (['pdf', 'xlsx'] as const).map((f) => (
           <button key={f} type="button" className="pill" title={t('week_report_hint')}
-            onClick={() => download(clubPath(`reports/week.${f}?date=${c.match!.date}&lang=${getLang()}`), `week-${c.match!.date}.${f}`).catch(() => alert(t('download_failed')))}>
+            onClick={() => download(clubPath(`reports/week.${f}?date=${c.match!.date}&lang=${getLang()}&metric_set=${setId}`), `week-${c.match!.date}.${f}`).catch(() => alert(t('download_failed')))}>
             <Icon d={ICONS.download} />{t(f === 'pdf' ? 'week_pdf' : 'week_xlsx')}</button>
         ))}
       </header>

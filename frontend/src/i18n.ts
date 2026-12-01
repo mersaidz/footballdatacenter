@@ -5,6 +5,8 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    report_metrics_default: 'Набор по умолчанию',
+    report_metrics_hint: 'Какие показатели попадут в недельный отчёт',
     unit_au: 'у.е.',
     session_report: 'Отчёт по тренировке',
     week_pdf: 'Неделя PDF',
@@ -263,6 +265,8 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    report_metrics_default: 'Default set',
+    report_metrics_hint: 'Which measures go into the weekly report',
     unit_au: 'AU',
     session_report: 'Session report',
     week_pdf: 'Week PDF',
@@ -515,6 +519,8 @@ const D = {
     installed: 'installed', choose_metrics: 'Pick up to 12 metrics', role: 'Role', club: 'Club', cancel: 'Cancel',
   },
   kk: {
+    report_metrics_default: 'Әдепкі жиын',
+    report_metrics_hint: 'Апталық есепке қай көрсеткіштер кіреді',
     unit_au: 'ш.б.',
     session_report: 'Жаттығу есебі',
     week_pdf: 'Апта PDF',

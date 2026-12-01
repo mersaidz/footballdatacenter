@@ -13,10 +13,11 @@ from statistics import mean
 from django.utils import timezone
 
 from clubs.models import Player
-from football.models import TrainingSession
+from football.models import PlayerLoad
 from football.services import performance as perf
 
 from . import kit
+from .columns import columns, combine, default_metrics
 from .daily import ACCENT, MUTED, STATUS_COLOR, acwr_color
 
 TEXTS = {
@@ -26,14 +27,14 @@ TEXTS = {
         'k_ad': 'Уск.+торм. на игрока', 'vs_prev': '{p} к прошлой неделе', 'no_prev': 'прошлой недели нет',
         'k_matches_sub': 'тренировок: {n}', 'rest': 'выходной',
         'days_hint': 'Средняя дистанция игрока, который провёл тренировку целиком (без вратарей). Подпись — код дня относительно матча.',
-        'c_no': '№', 'c_player': 'Игрок', 'c_sess': 'Сессий', 'c_min': 'Мин', 'c_dist': 'Дист., км', 'c_prev': 'К прошл.',
-        'c_usual': 'К обычной', 'c_hsr': 'HSR, м', 'c_spr': 'Спринт, м', 'c_ad': 'Уск.+торм.', 'c_pl': 'PL', 'c_srpe': 'sRPE',
+        'c_no': '№', 'c_player': 'Игрок', 'c_sess': 'Сессий', 'c_min': 'Мин', 'c_dist': 'Дист., км', 'c_prev': 'Дист. к прошл.',
+        'c_usual': 'Дист. к обычной', 'c_hsr': 'HSR, м', 'c_spr': 'Спринт, м', 'c_ad': 'Уск.+торм.', 'c_pl': 'PL', 'c_srpe': 'sRPE',
         'c_mono': 'Моното-<br/>нность', 'c_acwr': 'ACWR', 'c_status': 'На след. неделю',
-        'players_hint': 'К прошл. — дистанция к прошлой неделе; к обычной — к его средней неделе за 4 предыдущие. '
+        'players_hint': 'Показатели — из выбранного набора метрик, суммы за неделю (скорость — максимум). К прошл. — дистанция к прошлой неделе; к обычной — к его средней неделе за 4 предыдущие. '
                         'Монотонность выше 2 — все дни похожи по тяжести (риск перегрузки). Статус — на понедельник следующей недели.',
         'gk_note': 'Вратари отдельно: их ACWR считается по PlayerLoad.',
         'no_data': 'На этой неделе тренировок нет.',
-        'mono_xlsx': 'Монотонность', 'sheet_days': 'По дням', 'c_day': 'День', 'c_md': 'Код', 'c_session': 'Сессия', 'c_players_n': 'Игроков',
+        'mono_xlsx': 'Монотонность', 'more_in_excel': 'Ещё {n} показателей набора — в Excel.', 'sheet_days': 'По дням', 'c_day': 'День', 'c_md': 'Код', 'c_session': 'Сессия', 'c_players_n': 'Игроков',
     },
     'en': {
         'title': 'Weekly report', 'week': 'Week {a} — {b}', 'days': 'Load per day', 'players': 'Players',
@@ -44,13 +45,16 @@ TEXTS = {
         'c_no': 'No', 'c_player': 'Player', 'c_sess': 'Sessions', 'c_min': 'Min', 'c_dist': 'Dist, km', 'c_prev': 'vs prev',
         'c_usual': 'vs usual', 'c_hsr': 'HSR, m', 'c_spr': 'Sprint, m', 'c_ad': 'Acc+Dec', 'c_pl': 'PL', 'c_srpe': 'sRPE',
         'c_mono': 'Mono-<br/>tony', 'c_acwr': 'ACWR', 'c_status': 'Next week',
-        'players_hint': 'vs prev: distance against last week; vs usual: against his average week of the 4 before. '
+        'players_hint': 'Measures from the chosen metric set, week totals (speed: the top). vs prev: distance against last week; vs usual: against his average week of the 4 before. '
                         'Monotony above 2: every day equally hard (overload risk). Status: on Monday of the next week.',
         'gk_note': 'Keepers apart: their ACWR uses PlayerLoad.',
         'no_data': 'No sessions this week.',
-        'mono_xlsx': 'Monotony', 'sheet_days': 'Days', 'c_day': 'Day', 'c_md': 'Code', 'c_session': 'Session', 'c_players_n': 'Players',
+        'mono_xlsx': 'Monotony', 'more_in_excel': '{n} more measures of the set are in Excel.', 'sheet_days': 'Days', 'c_day': 'Day', 'c_md': 'Code', 'c_session': 'Session', 'c_players_n': 'Players',
     },
 }
+
+
+MAX_WEEK = 8        # measures next to the fixed columns in the PDF
 
 
 def week_of(day: date) -> tuple[date, date]:
@@ -62,10 +66,11 @@ def _signed(p) -> str:
     return '—' if p is None else f"{'+' if p > 0 else ''}{p}%"
 
 
-def build(team, day: date | None, lang: str) -> dict:
+def build(team, day: date | None, lang: str, metrics=None) -> dict:
     from wellness.services import internal_load
 
     w = kit.TextsWords(lang, TEXTS, team.club)
+    cols = columns(metrics or default_metrics(team.club))
     day = day or perf.last_session_day(team) or timezone.localdate()
     start, end = week_of(day)
     gk = perf.goalkeepers(team)
@@ -99,6 +104,10 @@ def build(team, day: date | None, lang: str) -> dict:
         b['min'] += r.minutes
         if k == 0:
             sessions[r.player_id].add(r.session_id)
+    week_loads = defaultdict(list)
+    for pl in PlayerLoad.objects.filter(club=team.club, training_session__team=team,
+                                        training_session__start__date__gte=start, training_session__start__date__lte=end):
+        week_loads[pl.player_id].append(pl)
     status = {p['player_id']: p for p in perf.squad_status(team, end + timedelta(1)).get('players', [])}
     players = {p.pk: p for p in Player.objects.filter(club=team.club, pk__in=[pid for pid in by if by[pid].get(0)])}
     out, keepers = [], []
@@ -113,7 +122,7 @@ def build(team, day: date | None, lang: str) -> dict:
                'vs_prev': round((now['dist'] / prev['dist'] - 1) * 100) if prev and prev['dist'] else None,
                'vs_usual': round((now['dist'] / usual - 1) * 100) if usual else None,
                'srpe': il['week_load'] or None, 'monotony': il['monotony'], 'mono_high': il['monotony_high'],
-               'level': s.get('level'), 'acwr': s.get('acwr_distance'), 'gk': pid in gk}
+               'level': s.get('level'), 'acwr': s.get('acwr_distance'), 'gk': pid in gk, 'cols': combine(week_loads[pid], cols)}
         (keepers if row['gk'] else out).append(row)
     out.sort(key=lambda r: -r['dist'])
     keepers.sort(key=lambda r: r['n'] or 99)
@@ -123,7 +132,7 @@ def build(team, day: date | None, lang: str) -> dict:
         return mean(vals) if vals else None
     tiles = {m: {'value': per_player(0, m), 'prev': per_player(1, m)} for m in ('dist', 'hsr', 'ad')}
     return {'w': w, 'club': team.club.name, 'logo': team.club.logo, 'team': team.name, 'start': start, 'end': end,
-            'days': days, 'rows': out, 'keepers': keepers, 'tiles': tiles,
+            'days': days, 'rows': out, 'keepers': keepers, 'tiles': tiles, 'cols': cols,
             'n_sessions': len({r.session_id for r in week if not r.is_match}), 'n_matches': len({r.session_id for r in week if r.is_match}),
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
 
@@ -181,8 +190,9 @@ def pdf(data: dict) -> bytes:
               Paragraph(w('days'), st['h2']), Spacer(1, 2), Paragraph(w('days_hint'), st['small']), Spacer(1, 2),
               _bars(data, width), Spacer(1, 8)]
 
-    head = [w('c_no'), w('c_player'), w('c_sess'), w('c_min'), w('c_dist'), w('c_prev'), w('c_usual'), w('c_hsr'), w('c_spr'),
-            w('c_ad'), w('c_pl'), w('c_srpe'), w('c_mono'), w('c_acwr'), w('c_status')]
+    cols = data['cols'][:MAX_WEEK]
+    head = ([w('c_no'), w('c_player'), w('c_sess')] + [c['title'] for c in cols] +
+            [w('c_prev'), w('c_usual'), w('c_srpe'), w('c_mono'), w('c_acwr'), w('c_status')])
     body = [[Paragraph(h, st['th'] if i < 2 else st['th_r']) for i, h in enumerate(head)]]
     for r in data['rows'] + data['keepers']:
         mono = w.num(r['monotony'], 1) if r['monotony'] else '—'
@@ -190,17 +200,18 @@ def pdf(data: dict) -> bytes:
             mono = f"<font color='#9A6700'><b>{mono}</b></font>"
         lvl = r['level']
         body.append([Paragraph(str(r['n'] or ''), st['small']), Paragraph(r['name'] + (' (GK)' if r['gk'] else ''), st['bold']),
-                     Paragraph(str(r['sessions']), st['right']), Paragraph(w.num(r['min']), st['right']),
-                     Paragraph(w.num(r['dist'] / 1000, 1), st['right']), Paragraph(_signed(r['vs_prev']), st['right']),
-                     Paragraph(_signed(r['vs_usual']), st['right']), Paragraph(w.num(r['hsr']), st['right']),
-                     Paragraph(w.num(r['spr']), st['right']), Paragraph(w.num(r['ad']), st['right']), Paragraph(w.num(r['pl']), st['right']),
+                     Paragraph(str(r['sessions']), st['right'])] +
+                    [Paragraph(w.num(v, c['decimals']), st['right']) for c, v in zip(cols, r['cols'])] +
+                    [Paragraph(_signed(r['vs_prev']), st['right']), Paragraph(_signed(r['vs_usual']), st['right']),
                      Paragraph(w.num(r['srpe']), st['right']), Paragraph(mono, st['right']),
                      Paragraph(f"<font color='{acwr_color(r['acwr'], w.th)}'>{w.num(r['acwr'], 2)}</font>", st['right']),
                      Paragraph(f"<font color='{STATUS_COLOR[lvl]}'><b>{w('lvl_' + lvl)}</b></font>" if lvl else '—', st['right'])])
     gk_row = [len(data['rows']) + 1] if data['keepers'] and data['rows'] else []
     story += [Paragraph(w('players'), st['h2']), Spacer(1, 2), Paragraph(w('players_hint'), st['small']), Spacer(1, 4),
-              kit.table(body, width, [0.035, 0.15, 0.05, 0.05, 0.06, 0.06, 0.065, 0.06, 0.065, 0.065, 0.055, 0.055, 0.06, 0.05, 0.11],
+              kit.table(body, width, [0.035, 0.13, 0.045] + [0.41 / len(cols)] * len(cols) + [0.055, 0.06, 0.055, 0.055, 0.045, 0.11],
                         rule_rows=gk_row)]
+    if len(data['cols']) > MAX_WEEK:
+        story += [Spacer(1, 3), Paragraph(w('more_in_excel', n=len(data['cols']) - MAX_WEEK), st['small'])]
     if data['keepers']:
         story += [Spacer(1, 3), Paragraph(w('gk_note'), st['small'])]
     return kit.build_pdf(story, w, f"{w('title')} {a.isoformat()}", data['generated'], landscape_page=True)
@@ -211,11 +222,10 @@ def xlsx(data: dict) -> bytes:
 
     w = data['w']
     wb = Workbook()
-    head = [w('c_no'), w('c_player'), w('c_sess'), w('c_min'), w('c_dist'), w('c_prev'), w('c_usual'), w('c_hsr'), w('c_spr'), w('c_ad'),
-            w('c_pl'), w('c_srpe'), w('mono_xlsx'), w('c_acwr'), w('c_status')]
-    rows = [[r['n'], r['name'], r['sessions'], r['min'], round(r['dist'] / 1000, 2), r['vs_prev'], r['vs_usual'], round(r['hsr']),
-             round(r['spr']), round(r['ad']), round(r['pl']), r['srpe'], r['monotony'], r['acwr'],
-             w('lvl_' + r['level']) if r['level'] else None] for r in data['rows'] + data['keepers']]
+    head = ([w('c_no'), w('c_player'), w('c_sess')] + [c['title'] for c in data['cols']] +
+            [w('c_prev'), w('c_usual'), w('c_srpe'), w('mono_xlsx'), w('c_acwr'), w('c_status')])
+    rows = [[r['n'], r['name'], r['sessions']] + r['cols'] + [r['vs_prev'], r['vs_usual'], r['srpe'], r['monotony'], r['acwr'],
+                                                             w('lvl_' + r['level']) if r['level'] else None] for r in data['rows'] + data['keepers']]
     caption = f"{w('title')}: {data['team']}, {data['start'].strftime('%d.%m')}–{data['end'].strftime('%d.%m.%Y')}"
     kit.sheet(wb, w('players'), head, rows, first=True, caption=caption)
     kit.sheet(wb, w('sheet_days'), [w('c_day'), w('c_md'), w('c_session'), w('c_players_n'), w('c_dist'), w('c_hsr'), w('c_ad')],

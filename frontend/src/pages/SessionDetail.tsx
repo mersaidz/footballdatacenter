@@ -48,7 +48,7 @@ export default function SessionDetail() {
           ))}
           {d.session.type !== 'match' && !DEMO && (['pdf', 'xlsx'] as const).map((f) => (
             <button key={f} type="button" className="pill" title={t('session_report')}
-              onClick={() => download(clubPath(`reports/session/${d.session.id}.${f}?lang=${getLang()}`), `session-${d.session.date}.${f}`).catch(() => alert(t('download_failed')))}>
+              onClick={() => download(clubPath(`reports/session/${d.session.id}.${f}?lang=${getLang()}&metric_set=${setId}`), `session-${d.session.date}.${f}`).catch(() => alert(t('download_failed')))}>
               <Icon d={ICONS.download} />{t(f === 'pdf' ? 'download_pdf' : 'download_xlsx')}</button>
           ))}
           <button className="pill" disabled={!d.session.previous_id} onClick={() => { setPeriod(null); nav(`/sessions/${d.session.previous_id}`); }}><Icon d={ICONS.left} />{t('previous')}</button>

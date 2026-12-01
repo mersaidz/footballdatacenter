@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from planning import api as planning
 from wellness import api as wellness
 
 from . import views, views_app
@@ -34,6 +35,12 @@ urlpatterns = [
     path('clubs/<int:club_id>/reports/week.<str:fmt>', views_app.WeeklyReportView.as_view(), name='weekly_report'),
     path('clubs/<int:club_id>/microcycle/', views_app.MicrocycleView.as_view(), name='microcycle'),
     path('clubs/<int:club_id>/players/<int:pk>/load-history/', views_app.PlayerHistoryView.as_view(), name='load_history'),
+    path('clubs/<int:club_id>/plans/', planning.PlansView.as_view(), name='plans'),
+    path('clubs/<int:club_id>/plans/parse/', planning.ParseView.as_view(), name='plans_parse'),
+    path('clubs/<int:club_id>/plans/copy-week/', planning.CopyWeekView.as_view(), name='plans_copy_week'),
+    path('clubs/<int:club_id>/plans/season/', planning.SeasonView.as_view(), name='plans_season'),
+    path('clubs/<int:club_id>/plans/library/', planning.LibraryView.as_view(), name='plans_library'),
+    path('clubs/<int:club_id>/plans/<int:pk>/', planning.PlanView.as_view(), name='plan'),
     path('clubs/<int:club_id>/wellness/', wellness.SquadWellnessView.as_view(), name='squad_wellness'),
     path('clubs/<int:club_id>/rpe/', wellness.StaffRpeView.as_view(), name='staff_rpe'),
     path('clubs/<int:club_id>/players/<int:pk>/wellness/', wellness.PlayerWellnessView.as_view(), name='player_wellness'),

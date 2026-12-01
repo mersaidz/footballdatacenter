@@ -31,6 +31,7 @@ class Cap(StrEnum):
     MANAGE_METRICS = 'manage_metrics'              # add catalogue metrics, publish club metric sets
     MANAGE_INTEGRATIONS = 'manage_integrations'    # provider API keys
     MANAGE_STAFF = 'manage_staff'
+    EDIT_PLANS = 'edit_plans'                      # write the training plan
     VIEW_WELLNESS_DETAILS = 'view_wellness_details'  # players' answers, sore areas, comments; player links
 
 
@@ -40,13 +41,13 @@ _MEDICAL_STAFF = _PERFORMANCE_STAFF | {Cap.VIEW_MEDICAL_DETAILS, Cap.EDIT_MEDICA
 ROLE_CAPABILITIES: dict[str, frozenset[Cap]] = {
     Role.CLUB_ADMIN: frozenset({
         Cap.VIEW_FOOTBALL_DATA, Cap.MANAGE_INTEGRATIONS, Cap.MANAGE_STAFF, Cap.MANAGE_IDENTITIES,
-        Cap.MANAGE_PERIODS, Cap.MANAGE_METRICS,
+        Cap.MANAGE_PERIODS, Cap.MANAGE_METRICS, Cap.EDIT_PLANS,
     }),
     Role.SPORTING_DIRECTOR: frozenset(_PERFORMANCE_STAFF),
-    Role.HEAD_COACH: frozenset(_PERFORMANCE_STAFF),
-    Role.ASSISTANT_COACH: frozenset(_PERFORMANCE_STAFF),
-    Role.ANALYST: frozenset(_PERFORMANCE_STAFF | {Cap.MANAGE_IDENTITIES, Cap.MANAGE_PERIODS, Cap.MANAGE_METRICS}),
-    Role.SPORTS_SCIENTIST: frozenset(_PERFORMANCE_STAFF | {Cap.MANAGE_IDENTITIES, Cap.MANAGE_PERIODS, Cap.MANAGE_METRICS, Cap.VIEW_WELLNESS_DETAILS}),
+    Role.HEAD_COACH: frozenset(_PERFORMANCE_STAFF | {Cap.EDIT_PLANS}),
+    Role.ASSISTANT_COACH: frozenset(_PERFORMANCE_STAFF | {Cap.EDIT_PLANS}),
+    Role.ANALYST: frozenset(_PERFORMANCE_STAFF | {Cap.EDIT_PLANS, Cap.MANAGE_IDENTITIES, Cap.MANAGE_PERIODS, Cap.MANAGE_METRICS}),
+    Role.SPORTS_SCIENTIST: frozenset(_PERFORMANCE_STAFF | {Cap.EDIT_PLANS, Cap.MANAGE_IDENTITIES, Cap.MANAGE_PERIODS, Cap.MANAGE_METRICS, Cap.VIEW_WELLNESS_DETAILS}),
     Role.PHYSIO: frozenset(_MEDICAL_STAFF),
     Role.DOCTOR: frozenset(_MEDICAL_STAFF),
     Role.SCOUT: frozenset({Cap.VIEW_FOOTBALL_DATA}),

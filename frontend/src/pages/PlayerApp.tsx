@@ -9,6 +9,7 @@ interface Home {
   player: { name: string; first_name: string; shirt_number: number | null; club: string };
   today: string; checkin: CheckinValues | null; rpe_today: number | null;
   sessions: { id: number; date: string; name: string; md: string; type: string; rpe: number | null }[];
+  schedule?: { date: string; time: string | null; place: string; kind: string; md: string; note: string }[];
 }
 
 async function call<T>(token: string, path: string, body?: unknown): Promise<T> {
@@ -112,6 +113,21 @@ export default function PlayerApp() {
         {rpeMsg && <div role="status" className="small" style={{ color: 'var(--green)' }}>{rpeMsg}</div>}
         <p className="faint small" style={{ margin: 0 }}>{t('rpe_hint')}</p>
       </section>
+      {home.schedule && home.schedule.length > 0 && (
+        <section className="card">
+          <div className="head"><h2>{t('pa_schedule')}</h2></div>
+          {home.schedule.map((s) => (
+            <div key={s.date + (s.time || '')} style={{ display: 'flex', gap: 12, borderTop: '1px solid var(--line-soft)', paddingTop: 10 }}>
+              <div style={{ width: 64, flexShrink: 0 }}><b style={{ fontWeight: 600 }}>{day(s.date, { weekday: 'short' })}</b><div className="small muted">{day(s.date)}</div></div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span>{t(`pk_${s.kind}` as never)}{s.time ? ` · ${s.time}` : ''}{s.md ? <span className="small faint"> · {s.md}</span> : null}</span>
+                {s.place && <span className="small muted">{s.place}</span>}
+                {s.note && <span className="small">{s.note}</span>}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       <p className="faint small" style={{ textAlign: 'center', lineHeight: 1.5 }}>{t('pa_install')}</p>
     </div>
   );

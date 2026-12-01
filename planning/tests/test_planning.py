@@ -1,0 +1,124 @@
+from datetime import datetime, time, timedelta, timezone
+
+import pytest
+
+from clubs.models import Player, Team
+from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSession
+from planning import parse as P
+from planning.models import TrainingPlan
+
+pytestmark = pytest.mark.django_db
+DAY0 = datetime(2026, 8, 3, 10, tzinfo=timezone.utc)            # a Monday
+
+
+def u(club, path):
+    return f'/api/clubs/{club.pk}/{path}'
+
+
+# ---------- reading the text ----------
+
+def test_one_line_plans():
+    b = P.parse('лёгкий рекавери-бег 60 мин')
+    assert len(b) == 1 and b[0].kind == 'running' and b[0].minutes == 60
+    b = P.parse('разминка, рондо, 10 на 10 3 серии по 4 мин, стандарты')
+    assert [x.kind for x in b] == ['warm_up', 'rondo', 'game', 'set_pieces']
+    assert (b[2].fmt, b[2].series, b[2].rep_min, b[2].minutes) == ('10х10', 3, 4.0, 12.0)
+    assert [x.part for x in b] == ['warm_up', 'warm_up', 'main', 'main']
+
+
+def test_plan_conspect():
+    text = """Разминочная часть (15 мин): бег ЧСС не более 130 2 мин; квадраты 5х2 10х10м, не более 2-х касаний 10 мин; стретчинг 3 мин
+Основная часть: атака ворот 5х5+вратарь 1/2 поля 25 мин
+пауза 3 мин
+футбол 11х11 4х7 мин пауза 2 мин
+Заключительная: бег 2 мин, удары по воротам 2 серии 10 мин
+Зал 16.00-16.40 12 станций"""
+    b = P.parse(text)
+    assert [x.part for x in b] == ['warm_up'] * 3 + ['main'] * 2 + ['final'] * 2 + ['gym']
+    assert b[0].hr_max == 130 and b[1].fmt == '5х2' and b[1].area == '10х10 м'
+    assert b[3].fmt == '5х5+ВР' and b[3].area == '1/2 поля' and b[3].rest_min == 3
+    assert (b[4].fmt, b[4].series, b[4].rep_min, b[4].rest_min, b[4].minutes) == ('11х11', 4, 7.0, 2.0, 34.0)
+    assert b[7].kind == 'gym' and b[7].minutes == 40
+    assert P.total_minutes(b) == 2 + 10 + 3 + 25 + 34 + 2 + 10
+
+
+def test_pitch_is_not_a_format_and_na_means_x():
+    b = P.parse('разминка потом 8 на 8 на 40х30м 3х5 мин отдых 3 мин потом спринты 6х30м потом заминка 10 мин')
+    game = b[1]
+    assert (game.fmt, game.area, game.minutes) == ('8х8', '40х30 м', 21.0)
+    assert b[2].kind == 'speed' and b[2].fmt == '6×30 м' and not b[2].area
+    assert b[-1].part == 'final'
+
+
+# ---------- API ----------
+
+@pytest.fixture
+def team(club):
+    return Team.objects.create(club=club, name='First Team', is_own=True)
+
+
+def test_write_rights_and_week(make_member, club, team):
+    _, coach = make_member(club, 'head_coach')
+    r = coach.post(u(club, 'plans/'), {'date': '2026-08-05', 'start_time': '10:30', 'kind': 'training', 'md_code': 'MD-3',
+                                        'load': 'medium', 'text': 'разминка, рондо 5х2, 8х8 40х30м 3х5 мин, удары 10 мин',
+                                        'notes': 'для штаба', 'player_note': 'форма белая'}, format='json')
+    assert r.status_code == 201, r.data
+    assert [b['kind'] for b in r.data['blocks']] == ['warm_up', 'rondo', 'game', 'shooting'] and r.data['planned_minutes'] == 25
+    week = coach.get(u(club, 'plans/?from=2026-08-03')).data
+    assert week['to'] == '2026-08-09' and len(week['plans']) == 1 and week['can_edit']
+    _, physio = make_member(club, 'physio')
+    assert physio.get(u(club, 'plans/?from=2026-08-03')).status_code == 200
+    assert physio.post(u(club, 'plans/'), {'date': '2026-08-06'}, format='json').status_code == 403
+    assert physio.post(u(club, 'plans/parse/'), {'text': '8х8'}, format='json').data['blocks'][0]['fmt'] == '8х8'
+    pid = r.data['id']
+    r = coach.put(u(club, f'plans/{pid}/'), {'text': 'рекавери-бег 40 мин'}, format='json')
+    assert r.data['planned_minutes'] == 40 and r.data['notes'] == 'для штаба'
+    assert coach.post(u(club, 'plans/'), {'date': '2026-08-05', 'start_time': '10:30'}, format='json').status_code == 400
+
+
+def test_copy_week_and_player_schedule(make_member, club, team):
+    _, coach = make_member(club, 'head_coach')
+    for d, text in (('2026-08-03', 'рекавери 40 мин'), ('2026-08-05', '8х8 3х5 мин')):
+        coach.post(u(club, 'plans/'), {'date': d, 'text': text, 'player_note': 'сбор 9:30'}, format='json')
+    assert coach.post(u(club, 'plans/copy-week/'), {'from': '2026-08-03', 'to': '2026-08-10'}, format='json').data['copied'] == 2
+    assert coach.post(u(club, 'plans/copy-week/'), {'from': '2026-08-03', 'to': '2026-08-10'}, format='json').data['copied'] == 0
+    from planning.services import schedule_for_player
+    from datetime import date
+    p = Player.objects.create(club=club, full_name='Steady Eddie', current_team=team)
+    sched = schedule_for_player(p, date(2026, 8, 10))
+    assert [s['date'] for s in sched] == ['2026-08-10', '2026-08-12'] and sched[0]['note'] == 'сбор 9:30'
+    assert 'text' not in sched[0] and 'notes' not in sched[0]          # players never see the staff's plan
+
+
+def test_plan_against_fact_and_library(make_member, club, team):
+    players = [Player.objects.create(club=club, full_name=f'P{i}', current_team=team) for i in range(6)]
+    # four usual days of 5 km, then the planned day of 8 km with two drills recorded
+    for k in range(4):
+        s = TrainingSession.objects.create(club=club, team=team, start=DAY0 + timedelta(days=k), session_type='training')
+        for p in players:
+            PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='catapult_openfield', duration_min=70,
+                                      total_distance_m=5000, participation='full')
+    day = DAY0 + timedelta(days=5)
+    s = TrainingSession.objects.create(club=club, team=team, start=day, end=day + timedelta(minutes=80), session_type='training')
+    rondo = ActivityPeriod.objects.create(club=club, training_session=s, provider='of', external_id='a', name='Rondo 5v2',
+                                          start=day, end=day + timedelta(minutes=12), role='drill')
+    ssg = ActivityPeriod.objects.create(club=club, training_session=s, provider='of', external_id='b', name='SSG 8v8',
+                                        start=day + timedelta(minutes=15), end=day + timedelta(minutes=35), role='drill')
+    for p in players:
+        PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='catapult_openfield', duration_min=80,
+                                  total_distance_m=8000, hsr_distance_m=400, participation='full')
+        PeriodLoad.objects.create(club=club, player=p, period=rondo, provider='of', duration_min=12, total_distance_m=900)
+        PeriodLoad.objects.create(club=club, player=p, period=ssg, provider='of', duration_min=20, total_distance_m=2400,
+                                  hsr_distance_m=200)
+    _, coach = make_member(club, 'head_coach')
+    r = coach.post(u(club, 'plans/'), {'date': day.date().isoformat(), 'load': 'medium',
+                                        'text': 'рондо 5х2 10 мин, 8х8 40х30м 4х5 мин'}, format='json')
+    f = r.data['fact']
+    assert f['minutes'] == 80 and f['ratio'] == 1.6 and f['load'] == 'max' and f['verdict'] == 'higher'
+    assert [b['period']['name'] for b in f['blocks']] == ['Rondo 5v2', 'SSG 8v8']
+    assert f['blocks'][1]['period']['m_min'] == 120
+    lib = coach.get(u(club, 'plans/library/')).data['drills']
+    game = next(d for d in lib if d['fmt'] == '8х8')
+    assert game['area'] == '40х30 м' and game['m_min'] == 120 and game['measured'] == 1
+    season = coach.get(u(club, 'plans/season/')).data
+    assert season['plans'] == 1 and season['by_load'] == {'medium': 1} and season['with_fact'] == 1

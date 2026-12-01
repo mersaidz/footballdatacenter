@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'providers',
     'metrics',
     'wellness',
+    'planning',
     'api',
 ]
 

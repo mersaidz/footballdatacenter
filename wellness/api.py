@@ -35,6 +35,8 @@ from clubs.permissions import Cap
 from football.models import TrainingSession
 from football.services import performance as perf
 
+from planning.services import schedule_for_player
+
 from . import services as svc
 from .models import ITEMS, SORE_AREAS, PlayerLink, RpeEntry, Source, WellnessCheckin
 
@@ -128,6 +130,7 @@ class PlayerHomeView(_PlayerView):
             'yesterday_done': (today - timedelta(1)) in checkins,
             'rpe_today': rpe[today].rpe if today in rpe else None,
             'sessions': sessions,
+            'schedule': schedule_for_player(p, today),
             'items': ITEMS, 'sore_areas': SORE_AREAS,
         })
 

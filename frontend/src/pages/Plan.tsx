@@ -1,0 +1,319 @@
+// Training plan: the week as the staff writes it (free text, read into drills), the plan against
+// what OpenField measured, the season counted and the club's drill library.
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, ApiError, clubPath, useApi } from '../api';
+import { day, num, t, weekday } from '../i18n';
+import { Icon, ICONS, Seg, State } from '../components/ui';
+
+type Kind = 'training' | 'recovery' | 'match' | 'rest' | 'other';
+interface Block { part: string; text: string; title: string; kind: string; fmt: string; area: string; series: number | null;
+  rep_min: number | null; rest_min: number | null; minutes: number | null; hr_max: number | null }
+interface FactBlock { title: string; part: string; planned_min: number | null;
+  period: { id: number; name: string; minutes: number; players: number; m_min: number | null; hsr_min: number | null; ad_min: number | null } | null }
+interface Fact { session: { id: number; name: string; md: string }; minutes: number | null; planned_minutes: number | null;
+  team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; usual_dist: number | null; ratio: number | null;
+  load: string | null; verdict: 'as_planned' | 'higher' | 'lower' | null; blocks: FactBlock[]; unplanned: { name: string; minutes: number }[] }
+interface PlanT { id: number; date: string; start_time: string | null; place: string; kind: Kind; md_code: string; stage: string; load: string;
+  focus: string; tasks: string; text: string; notes: string; player_note: string; show_players: boolean; blocks: Block[];
+  planned_minutes: number | null; session_id?: number | null; fact?: Fact | null }
+interface Week { from: string; to: string; plans: PlanT[]; can_edit: boolean }
+
+const KINDS: Kind[] = ['training', 'recovery', 'match', 'rest', 'other'];
+const STAGES = ['', 'preparatory', 'special', 'competitive', 'transition'];
+const LOADS = ['', 'recovery', 'low', 'medium', 'high', 'max'];
+const KIND_COLOR: Record<Kind, string> = { training: 'var(--blue)', recovery: 'var(--green)', match: 'var(--accent)', rest: 'var(--faint)', other: 'var(--muted)' };
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const monday = (s: string) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+const addDays = (s: string, n: number) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + n); return iso(d); };
+
+export default function Plan() {
+  const [tab, setTab] = useState<'week' | 'season' | 'library'>('week');
+  return (
+    <>
+      <header className="top"><span>{t('nav_plan')}</span><span className="grow" />
+        <Seg label={t('nav_plan')} value={tab} onChange={setTab}
+          options={[{ value: 'week', label: t('pl_week') }, { value: 'season', label: t('pl_season') }, { value: 'library', label: t('pl_library') }]} />
+      </header>
+      <div className="page">
+        {tab === 'week' && <WeekView />}
+        {tab === 'season' && <SeasonView />}
+        {tab === 'library' && <LibraryView />}
+      </div>
+    </>
+  );
+}
+
+function WeekView() {
+  const [start, setStart] = useState(() => monday(iso(new Date())));
+  const [sel, setSel] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const q = useApi<Week>(clubPath(`plans/?from=${start}&to=${addDays(start, 6)}`), [start]);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const byDate = new Map((q.data?.plans || []).map((p) => [p.date, p]));
+  useEffect(() => { setSel(null); setMsg(''); }, [start]);
+  const copyPrev = () => api<{ copied: number }>(clubPath('plans/copy-week/'), { method: 'POST', body: JSON.stringify({ from: addDays(start, -7), to: start }) })
+    .then((r) => { setMsg(t('pl_copied', { n: r.copied })); q.reload(); }).catch((e: ApiError) => setMsg(e.detail));
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h1>{t('pl_title')}</h1>
+        <div className="row">
+          <button className="pill" onClick={() => setStart(addDays(start, -7))} aria-label={t('previous')}><Icon d={ICONS.left} /></button>
+          <b style={{ fontWeight: 500, minWidth: 150, textAlign: 'center' }}>{day(start, { day: 'numeric', month: 'short' })} — {day(addDays(start, 6), { day: 'numeric', month: 'short', year: 'numeric' })}</b>
+          <button className="pill" onClick={() => setStart(addDays(start, 7))} aria-label={t('next')}><Icon d={ICONS.right} /></button>
+          <button className="pill" onClick={() => setStart(monday(iso(new Date())))}>{t('pl_this_week')}</button>
+          {q.data?.can_edit && <button className="pill" onClick={copyPrev} title={t('pl_copy_hint')}>{t('pl_copy')}</button>}
+        </div>
+      </div>
+      {msg && <div className="small muted" role="status">{msg}</div>}
+      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+        <div className="grid" style={{ '--min': '150px', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' } as React.CSSProperties}>
+          {days.map((d) => {
+            const p = byDate.get(d);
+            const active = sel === d;
+            return (
+              <button key={d} type="button" className="card plan-day" aria-pressed={active} onClick={() => setSel(active ? null : d)}
+                style={{ textAlign: 'left', cursor: 'pointer', gap: 8, padding: 12, borderColor: active ? 'var(--accent)' : undefined, minHeight: 150 }}>
+                <span className="row" style={{ justifyContent: 'space-between', width: '100%' }}>
+                  <b style={{ fontWeight: 600 }}>{weekday(d)} {day(d)}</b>
+                  {p?.md_code && <span className="tag" style={{ background: 'rgba(var(--fg-rgb),0.08)' }}>{p.md_code}</span>}
+                </span>
+                {p ? (
+                  <>
+                    <span className="row small" style={{ gap: 6 }}>
+                      <span className="dot" style={{ background: KIND_COLOR[p.kind] }} />{t(`pk_${p.kind}` as never)}
+                      {p.start_time && <span className="muted">· {p.start_time}</span>}
+                    </span>
+                    <span className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {p.blocks.slice(0, 5).map((b, i) => <span key={i} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.title || b.text}{b.minutes ? ` · ${num(b.minutes)}′` : ''}</span>)}
+                      {p.blocks.length > 5 && <span className="faint">+{p.blocks.length - 5}</span>}
+                    </span>
+                    <span className="row small" style={{ marginTop: 'auto', gap: 6 }}>
+                      {p.planned_minutes ? <span>{p.planned_minutes}′</span> : null}
+                      {p.load && <span className="muted">· {t(`ld_${p.load}` as never)}</span>}
+                      {p.session_id && <span className="badge" style={{ marginLeft: 'auto', background: 'rgba(74,222,128,0.12)', color: 'var(--green)' }}>{t('pl_fact')}</span>}
+                    </span>
+                  </>
+                ) : <span className="small faint">{q.data?.can_edit ? `+ ${t('pl_add')}` : t('pl_empty')}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {sel && <Editor key={sel + (byDate.get(sel)?.id ?? 'new')} date={sel} plan={byDate.get(sel)} canEdit={!!q.data?.can_edit}
+          onSaved={() => q.reload()} onDeleted={() => { setSel(null); q.reload(); }} />}
+      </State>
+    </>
+  );
+}
+
+function Editor({ date, plan, canEdit, onSaved, onDeleted }: { date: string; plan?: PlanT; canEdit: boolean; onSaved: () => void; onDeleted: () => void }) {
+  const detail = useApi<PlanT>(plan ? clubPath(`plans/${plan.id}/`) : null, [plan?.id]);
+  const base: Partial<PlanT> = plan || { date, kind: 'training', start_time: null, place: '', md_code: '', stage: '', load: '', focus: '', tasks: '', text: '', notes: '', player_note: '', show_players: true };
+  const [f, setF] = useState<Partial<PlanT>>(base);
+  const [preview, setPreview] = useState<{ blocks: Block[]; minutes: number | null } | null>(null);
+  const [err, setErr] = useState('');
+  const [saved, setSaved] = useState(false);
+  const set = (k: keyof PlanT, v: unknown) => { setSaved(false); setF((x) => ({ ...x, [k]: v })); };
+  useEffect(() => {
+    const text = f.text || '';
+    if (!text.trim()) { setPreview(null); return; }
+    const h = window.setTimeout(() => {
+      api<{ blocks: Block[]; minutes: number | null }>(clubPath('plans/parse/'), { method: 'POST', body: JSON.stringify({ text }) })
+        .then(setPreview).catch(() => setPreview(null));
+    }, 350);
+    return () => window.clearTimeout(h);
+  }, [f.text]);
+  const save = () => {
+    setErr('');
+    const body = JSON.stringify({ ...f, start_time: f.start_time || null, date });
+    (plan ? api<PlanT>(clubPath(`plans/${plan.id}/`), { method: 'PUT', body }) : api<PlanT>(clubPath('plans/'), { method: 'POST', body }))
+      .then((r) => { setSaved(true); detail.setData(r); onSaved(); }).catch((e: ApiError) => setErr(e.detail));
+  };
+  const remove = () => plan && window.setTimeout(() => {
+    if (window.confirm(t('pl_delete_q'))) api(clubPath(`plans/${plan.id}/`), { method: 'DELETE' }).then(onDeleted).catch((e: ApiError) => setErr(e.detail));
+  });
+  const ro = !canEdit;
+  const fact = detail.data?.fact;
+  return (
+    <section className="card" style={{ gap: 14 }}>
+      <div className="head"><h2>{weekday(date)}, {day(date, { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
+        {saved && <span className="small" style={{ color: 'var(--green)' }}>{t('saved')}</span>}</div>
+      <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+        <Field label={t('pl_kind')}><select className="input" disabled={ro} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
+          {KINDS.map((k) => <option key={k} value={k}>{t(`pk_${k}` as never)}</option>)}</select></Field>
+        <Field label={t('pl_time')}><input className="input" type="time" disabled={ro} value={f.start_time || ''} onChange={(e) => set('start_time', e.target.value)} /></Field>
+        <Field label={t('pl_md')}><input className="input" disabled={ro} style={{ width: 96 }} value={f.md_code || ''} placeholder="MD-3" list="md-codes" onChange={(e) => set('md_code', e.target.value)} /></Field>
+        <datalist id="md-codes">{['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD', 'MD+1', 'MD+2'].map((m) => <option key={m} value={m} />)}</datalist>
+        <Field label={t('pl_place')}><input className="input" disabled={ro} value={f.place || ''} onChange={(e) => set('place', e.target.value)} /></Field>
+        <Field label={t('pl_stage')}><select className="input" disabled={ro} value={f.stage || ''} onChange={(e) => set('stage', e.target.value)}>
+          {STAGES.map((k) => <option key={k} value={k}>{k ? t(`st_${k}` as never) : '—'}</option>)}</select></Field>
+        <Field label={t('pl_load')}><select className="input" disabled={ro} value={f.load || ''} onChange={(e) => set('load', e.target.value)}>
+          {LOADS.map((k) => <option key={k} value={k}>{k ? t(`ld_${k}` as never) : '—'}</option>)}</select></Field>
+        <Field label={t('pl_focus')}><input className="input" disabled={ro} value={f.focus || ''} placeholder={t('pl_focus_ph')} onChange={(e) => set('focus', e.target.value)} /></Field>
+      </div>
+      <Field label={t('pl_tasks')}><textarea className="input" disabled={ro} rows={2} value={f.tasks || ''} placeholder={t('pl_tasks_ph')} onChange={(e) => set('tasks', e.target.value)} /></Field>
+      <div className="plan-edit" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+        <Field label={t('pl_text')}><textarea className="input" disabled={ro} rows={10} value={f.text || ''} placeholder={t('pl_placeholder')} onChange={(e) => set('text', e.target.value)} /></Field>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <span className="small muted">{t('pl_understood')}{preview?.minutes ? ` · ${num(preview.minutes)} ${t('minutes_short')}` : ''}</span>
+          {preview?.blocks.length ? <Blocks blocks={preview.blocks} /> : <span className="small faint">{t('pl_understood_hint')}</span>}
+        </div>
+      </div>
+      <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+        <Field label={t('pl_notes')} grow><input className="input" disabled={ro} value={f.notes || ''} placeholder={t('pl_notes_ph')} onChange={(e) => set('notes', e.target.value)} /></Field>
+        <Field label={t('pl_player_note')} grow><input className="input" disabled={ro} value={f.player_note || ''} placeholder={t('pl_player_note_ph')} onChange={(e) => set('player_note', e.target.value)} /></Field>
+        <label className="row small" style={{ gap: 6, paddingBottom: 10 }}><input type="checkbox" disabled={ro} checked={f.show_players !== false} onChange={(e) => set('show_players', e.target.checked)} />{t('pl_show_players')}</label>
+      </div>
+      {err && <div role="alert" style={{ color: 'var(--red)' }}>{err}</div>}
+      {canEdit && <div className="row">
+        <button className="btn" onClick={save}>{t('save')}</button>
+        {plan && <button className="pill" onClick={remove}>{t('delete')}</button>}
+      </div>}
+      {plan && <FactView fact={fact} loading={detail.loading} planLoad={f.load || ''} />}
+    </section>
+  );
+}
+
+function Field({ label, children, grow }: { label: string; children: React.ReactNode; grow?: boolean }) {
+  return <label style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: grow ? 1 : undefined, minWidth: grow ? 200 : undefined }}><span className="small muted">{label}</span>{children}</label>;
+}
+
+function Blocks({ blocks }: { blocks: Block[] }) {
+  return (
+    <div className="scroll"><table>
+      <thead><tr><th>{t('pl_part')}</th><th>{t('pl_drill')}</th><th>{t('pl_format')}</th><th>{t('pl_area')}</th><th style={{ textAlign: 'right' }}>{t('pl_series')}</th><th style={{ textAlign: 'right' }}>{t('minutes_short')}</th><th style={{ textAlign: 'right' }}>{t('pl_hr')}</th></tr></thead>
+      <tbody>{blocks.map((b, i) => (
+        <tr key={i}>
+          <td className="small muted">{t(`pp_${b.part}` as never)}</td>
+          <td style={{ whiteSpace: 'normal' }}>{b.title || b.text}{b.kind && <span className="small faint"> · {t(`bk_${b.kind}` as never)}</span>}</td>
+          <td>{b.fmt || '—'}</td><td>{b.area || '—'}</td>
+          <td style={{ textAlign: 'right' }}>{b.series ? `${b.series}${b.rep_min ? `×${num(b.rep_min)}′` : ''}${b.rest_min ? ` / ${num(b.rest_min)}′` : ''}` : '—'}</td>
+          <td style={{ textAlign: 'right' }}>{b.minutes ? num(b.minutes) : '—'}</td>
+          <td style={{ textAlign: 'right' }}>{b.hr_max ? `≤${b.hr_max}` : '—'}</td>
+        </tr>))}</tbody>
+    </table></div>
+  );
+}
+
+function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: boolean; planLoad: string }) {
+  if (loading && fact === undefined) return null;
+  if (!fact) return <div className="small faint" style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12 }}>{t('pl_no_fact')}</div>;
+  const verdictColor = fact.verdict === 'as_planned' ? 'var(--green)' : fact.verdict ? 'var(--amber)' : 'var(--muted)';
+  return (
+    <div style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="head"><h2>{t('pl_vs_fact')}</h2>
+        <Link to={`/sessions/${fact.session.id}`} className="small">{fact.session.name || t('pl_open_session')} →</Link></div>
+      <div className="grid" style={{ '--min': '180px' } as React.CSSProperties}>
+        <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_duration')}</span>
+          <b style={{ fontSize: 20 }}>{fact.minutes ?? '—'}′</b><span className="small muted">{t('pl_planned')}: {fact.planned_minutes ?? '—'}′</span></div>
+        <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_load_real')}</span>
+          <b style={{ fontSize: 20, color: verdictColor }}>{fact.load ? t(`ld_${fact.load}` as never) : '—'}</b>
+          <span className="small muted">{planLoad ? `${t('pl_planned')}: ${t(`ld_${planLoad}` as never)}` : t('pl_no_planned_load')}{fact.verdict ? ` · ${t(`pv_${fact.verdict}` as never)}` : ''}</span></div>
+        <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_team_dist')}</span>
+          <b style={{ fontSize: 20 }}>{fact.team ? `${num(fact.team.dist)} м` : '—'}</b>
+          <span className="small muted">{fact.ratio ? t('pl_vs_usual', { v: num(fact.ratio, 2), u: num(fact.usual_dist) }) : t('pl_no_usual')}</span></div>
+        <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">HSR · {t('pl_ad')}</span>
+          <b style={{ fontSize: 20 }}>{fact.team ? `${num(fact.team.hsr)} м` : '—'}</b><span className="small muted">{fact.team ? `${num(fact.team.ad)} ${t('pl_ad_short')}` : ''}</span></div>
+      </div>
+      {fact.blocks.length > 0 && (
+        <div className="scroll"><table>
+          <thead><tr><th>{t('pl_drill')}</th><th style={{ textAlign: 'right' }}>{t('pl_planned')}</th><th>{t('pl_in_openfield')}</th>
+            <th style={{ textAlign: 'right' }}>{t('pl_actual')}</th><th style={{ textAlign: 'right' }}>{t('pl_players')}</th>
+            <th style={{ textAlign: 'right' }}>{t('pl_mmin')}</th><th style={{ textAlign: 'right' }}>HSR {t('pl_per_min')}</th><th style={{ textAlign: 'right' }}>{t('pl_ad_min')}</th></tr></thead>
+          <tbody>{fact.blocks.map((b, i) => (
+            <tr key={i}>
+              <td style={{ whiteSpace: 'normal' }}>{b.title}</td>
+              <td style={{ textAlign: 'right' }}>{b.planned_min ? `${num(b.planned_min)}′` : '—'}</td>
+              <td className={b.period ? '' : 'faint'}>{b.period ? b.period.name : t('pl_not_found')}</td>
+              <td style={{ textAlign: 'right' }}>{b.period ? `${b.period.minutes}′` : ''}</td>
+              <td style={{ textAlign: 'right' }}>{b.period?.players ?? ''}</td>
+              <td style={{ textAlign: 'right' }}>{b.period ? num(b.period.m_min) : ''}</td>
+              <td style={{ textAlign: 'right' }}>{b.period ? num(b.period.hsr_min, 1) : ''}</td>
+              <td style={{ textAlign: 'right' }}>{b.period ? num(b.period.ad_min, 2) : ''}</td>
+            </tr>))}</tbody>
+        </table></div>
+      )}
+      {fact.unplanned.length > 0 && <span className="small muted">{t('pl_unplanned')}: {fact.unplanned.map((u) => `${u.name} (${u.minutes}′)`).join(', ')}</span>}
+    </div>
+  );
+}
+
+interface Season { from: string; to: string; plans: number; trainings: number; matches: number; rest: number; with_fact: number;
+  by_load: Record<string, number>; by_stage: Record<string, number>; by_focus: Record<string, number>; minutes_by_drill: Record<string, number>;
+  by_month: Record<string, Record<string, number>> }
+
+function SeasonView() {
+  const q = useApi<Season>(clubPath('plans/season/'));
+  const s = q.data;
+  const chips = (obj: Record<string, number>, prefix?: string) => Object.entries(obj).length
+    ? Object.entries(obj).map(([k, v]) => <span key={k} className="badge" style={{ background: 'rgba(var(--fg-rgb),0.07)' }}>{prefix ? t(`${prefix}${k}` as never) : k} · {v}</span>)
+    : <span className="small faint">—</span>;
+  const maxMin = Math.max(1, ...Object.values(s?.minutes_by_drill || {}));
+  return (
+    <State loading={q.loading} error={q.error} empty={!!s && !s.plans} onRetry={q.reload}>
+      {s && <>
+        <h1>{t('pl_season_title')}</h1>
+        <span className="small muted" style={{ marginTop: -8 }}>{day(s.from, { day: 'numeric', month: 'long', year: 'numeric' })} — {day(s.to, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        <div className="grid" style={{ '--min': '160px' } as React.CSSProperties}>
+          {[[t('pl_s_trainings'), s.trainings], [t('pl_s_matches'), s.matches], [t('pl_s_rest'), s.rest], [t('pl_s_with_fact'), `${s.with_fact} / ${s.trainings}`]].map(([l, v]) => (
+            <div key={l as string} className="card" style={{ padding: 14, gap: 4 }}><span className="small muted">{l}</span><b style={{ fontSize: 26 }}>{v}</b></div>
+          ))}
+        </div>
+        <section className="card"><h2>{t('pl_load')}</h2><div className="row">{chips(s.by_load, 'ld_')}</div>
+          <h2>{t('pl_stage')}</h2><div className="row">{chips(s.by_stage, 'st_')}</div>
+          <h2>{t('pl_focus')}</h2><div className="row">{chips(s.by_focus)}</div></section>
+        <section className="card"><h2>{t('pl_minutes_by_drill')}</h2>
+          {Object.entries(s.minutes_by_drill).map(([k, v]) => (
+            <div key={k} className="row" style={{ flexWrap: 'nowrap' }}>
+              <span className="small" style={{ width: 160, flexShrink: 0 }}>{t(`bk_${k}` as never)}</span>
+              <span style={{ height: 10, borderRadius: 5, background: 'var(--accent)', width: `${(v / maxMin) * 60}%`, minWidth: 4 }} />
+              <span className="small num">{num(v)} {t('minutes_short')}</span>
+            </div>))}
+        </section>
+        <section className="card"><h2>{t('pl_by_month')}</h2>
+          <div className="scroll"><table><thead><tr><th>{t('pl_month')}</th>{KINDS.map((k) => <th key={k} style={{ textAlign: 'right' }}>{t(`pk_${k}` as never)}</th>)}</tr></thead>
+            <tbody>{Object.entries(s.by_month).map(([m, v]) => (
+              <tr key={m}><td>{day(`${m}-01`, { month: 'long', year: 'numeric' })}</td>{KINDS.map((k) => <td key={k} style={{ textAlign: 'right' }}>{v[k] || '—'}</td>)}</tr>))}</tbody></table></div>
+        </section>
+      </>}
+    </State>
+  );
+}
+
+interface Drill { kind: string; fmt: string; area: string; title: string; count: number; planned_min: number | null; measured: number;
+  m_min: number | null; hsr_min: number | null; ad_min: number | null; last: string | null }
+
+function LibraryView() {
+  const q = useApi<{ drills: Drill[] }>(clubPath('plans/library/'));
+  const [kind, setKind] = useState('');
+  const kinds = useMemo(() => Array.from(new Set((q.data?.drills || []).map((d) => d.kind))), [q.data]);
+  const list = (q.data?.drills || []).filter((d) => !kind || d.kind === kind);
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div><h1>{t('pl_library_title')}</h1><p className="small muted" style={{ margin: '4px 0 0', maxWidth: 720 }}>{t('pl_library_hint')}</p></div>
+        <select className="input" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t('pl_kind')}>
+          <option value="">{t('f_all')}</option>{kinds.map((k) => <option key={k} value={k}>{t(`bk_${k}` as never)}</option>)}</select>
+      </div>
+      <State loading={q.loading} error={q.error} empty={!!q.data && !list.length} onRetry={q.reload}>
+        <section className="card"><div className="scroll"><table>
+          <thead><tr><th>{t('pl_drill')}</th><th>{t('pl_kind')}</th><th>{t('pl_format')}</th><th>{t('pl_area')}</th>
+            <th style={{ textAlign: 'right' }}>{t('pl_times')}</th><th style={{ textAlign: 'right' }}>{t('pl_planned')}</th>
+            <th style={{ textAlign: 'right' }}>{t('pl_measured')}</th><th style={{ textAlign: 'right' }}>{t('pl_mmin')}</th>
+            <th style={{ textAlign: 'right' }}>HSR {t('pl_per_min')}</th><th style={{ textAlign: 'right' }}>{t('pl_ad_min')}</th><th>{t('pl_last')}</th></tr></thead>
+          <tbody>{list.map((d, i) => (
+            <tr key={i}>
+              <td style={{ whiteSpace: 'normal' }}><b style={{ fontWeight: 500 }}>{d.title || '—'}</b></td>
+              <td className="small muted">{t(`bk_${d.kind}` as never)}</td><td>{d.fmt || '—'}</td><td>{d.area || '—'}</td>
+              <td style={{ textAlign: 'right' }}>{d.count}</td><td style={{ textAlign: 'right' }}>{d.planned_min ? `${d.planned_min}′` : '—'}</td>
+              <td style={{ textAlign: 'right' }}>{d.measured || '—'}</td>
+              <td style={{ textAlign: 'right' }}><b style={{ fontWeight: 500 }}>{num(d.m_min)}</b></td>
+              <td style={{ textAlign: 'right' }}>{num(d.hsr_min, 1)}</td><td style={{ textAlign: 'right' }}>{num(d.ad_min, 2)}</td>
+              <td className="small muted">{d.last ? day(d.last) : '—'}</td>
+            </tr>))}</tbody>
+        </table></div></section>
+      </State>
+    </>
+  );
+}

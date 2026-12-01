@@ -11,6 +11,7 @@ import Today from './pages/Today';
 import Sessions from './pages/Sessions';
 import SessionDetail from './pages/SessionDetail';
 import Microcycle from './pages/Microcycle';
+import Plan from './pages/Plan';
 import PlayerSources from './pages/PlayerSources';
 import Players from './pages/Players';
 import PlayerProfile from './pages/PlayerProfile';
@@ -98,7 +99,7 @@ function Shell() {
   const club = clubs.data.find((c) => c.club_id === auth.club()) || clubs.data[0];
   if (auth.club() !== club.club_id) auth.setClub(club.club_id);
   const links: [string, string, keyof typeof ICONS][] = [
-    ['/', t('nav_today'), 'today'], ['/sessions', t('nav_sessions'), 'sessions'], ['/week', t('nav_week'), 'week'],
+    ['/', t('nav_today'), 'today'], ['/sessions', t('nav_sessions'), 'sessions'], ['/week', t('nav_week'), 'week'], ['/plan', t('nav_plan'), 'plan'],
     ['/players', t('nav_players'), 'players'], ['/wellness', t('nav_wellness'), 'wellness'], ['/settings', t('nav_settings'), 'settings'],
   ];
   return (
@@ -129,6 +130,7 @@ function Shell() {
           <Route path="/sessions" element={<Sessions />} />
           <Route path="/sessions/:id" element={<SessionDetail />} />
           <Route path="/week" element={<Microcycle />} />
+          <Route path="/plan" element={<Plan />} />
           <Route path="/players" element={<Players role={club.role} />} />
           <Route path="/players/sources" element={<PlayerSources />} />
           <Route path="/players/:id" element={<PlayerProfile />} />

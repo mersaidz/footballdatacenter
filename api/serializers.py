@@ -204,6 +204,13 @@ class MetricDefinitionSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'key', 'provider', 'provider_slug', 'is_core')
 
 
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        from metrics.labels import localize
+        data['label'], data['short_label'], data['unit'] = localize(obj.key, obj.label, obj.short_label, obj.unit)
+        return data
+
+
 class EnableMetricSerializer(serializers.Serializer):
     provider_slug = serializers.CharField(max_length=150)
     provider = serializers.CharField(max_length=40, default='catapult_openfield')
@@ -228,8 +235,8 @@ class MetricSetSerializer(serializers.ModelSerializer):
 
     def get_metrics(self, obj):
         defs = {d.key: d for d in MetricDefinition.objects.filter(club_id=obj.club_id, key__in=obj.metric_keys)}
-        return [{'key': k, 'label': defs[k].label, 'short_label': defs[k].short_label or defs[k].label,
-                 'unit': defs[k].unit, 'category': defs[k].category} for k in obj.metric_keys if k in defs]
+        from metrics.labels import metric_dict
+        return [metric_dict(defs[k]) for k in obj.metric_keys if k in defs]
 
     def validate(self, attrs):
         from django.core.exceptions import ValidationError as DjangoValidationError

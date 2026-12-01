@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { clubPath, useApi } from '../api';
-import { day, num, t, weekday } from '../i18n';
-import { Seg, State } from '../components/ui';
+import { clubPath, download, useApi } from '../api';
+import { DEMO } from '../demo';
+import { day, getLang, num, t, weekday } from '../i18n';
+import { Icon, ICONS, Seg, State } from '../components/ui';
 
 type M = 'dist' | 'hsr' | 'spr' | 'acc';
 interface Day { date: string; md: string; session_id: number | null; name: string; players: number; is_match?: boolean; pct?: Record<string, number> }
@@ -27,6 +28,11 @@ export default function Microcycle() {
         {c && <select className="input" aria-label={t('week_into')} value={match || c.match?.session_id || ''} onChange={(e) => setMatch(e.target.value)}>
           {c.matches.map((m) => <option key={m.session_id} value={m.session_id}>{day(m.date)} · {m.name}</option>)}
         </select>}
+        {c?.match && !DEMO && (['pdf', 'xlsx'] as const).map((f) => (
+          <button key={f} type="button" className="pill" title={t('week_report_hint')}
+            onClick={() => download(clubPath(`reports/week.${f}?date=${c.match!.date}&lang=${getLang()}`), `week-${c.match!.date}.${f}`).catch(() => alert(t('download_failed')))}>
+            <Icon d={ICONS.download} />{t(f === 'pdf' ? 'week_pdf' : 'week_xlsx')}</button>
+        ))}
       </header>
       <div className="page">
         <div className="row" style={{ justifyContent: 'space-between' }}>

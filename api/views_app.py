@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from clubs.models import Player
 from clubs.permissions import Cap
 from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSession
+from metrics.labels import metric_dict
 from football.services import performance as perf
 from metrics.models import MetricDefinition
 from metrics.services import CORE_METRICS, ensure_core_metrics, value_of
@@ -79,8 +80,7 @@ def metric_columns(club, user, params):
     ordered = [defs[k] for k in keys if k in defs]
     display = params.get('display') or (ms.display if ms else 'absolute')
     meta = {'id': ms.pk if ms else None, 'name': ms.name if ms else 'Core', 'display': display,
-            'metrics': [{'key': d.key, 'label': str(d.label), 'short_label': d.short_label or str(d.label), 'unit': d.unit,
-                         'category': d.category, 'aggregation': d.aggregation} for d in ordered]}
+            'metrics': [metric_dict(d, aggregation=d.aggregation) for d in ordered]}
     return ordered, display, meta
 
 
@@ -164,6 +164,46 @@ class DailyReportView(_LoadView):
         resp = HttpResponse(body, content_type=ctype)
         resp['Content-Disposition'] = f'attachment; filename="{name}.{fmt}"'
         return resp
+
+
+def _file(body: bytes, fmt: str, name: str):
+    from django.http import HttpResponse
+    resp = HttpResponse(body, content_type='application/pdf' if fmt == 'pdf' else
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = f'attachment; filename="{name}.{fmt}"'
+    return resp
+
+
+def _lang(request) -> str:
+    from django.utils.translation import get_language
+    return request.query_params.get('lang') or (get_language() or 'ru')[:2]
+
+
+class SessionReportView(_LoadView):
+    """GET /clubs/{id}/reports/session/{session_id}.pdf|xlsx — a training session: players vs match and usual MD, drills."""
+
+    def get(self, request, club_id=None, pk=None, fmt='pdf'):
+        from reports import session as report
+
+        if fmt not in ('pdf', 'xlsx'):
+            raise NotFound()
+        s = get_object_or_404(TrainingSession, club=self.club, pk=pk)
+        if s.session_type == 'match':
+            raise NotFound()
+        data = report.build(s.team, s, _lang(request))
+        return _file(report.pdf(data) if fmt == 'pdf' else report.xlsx(data), fmt, f'session-{s.start.date().isoformat()}')
+
+
+class WeeklyReportView(_LoadView):
+    """GET /clubs/{id}/reports/week.pdf|xlsx?date=YYYY-MM-DD — Monday to Sunday of the week holding `date`."""
+
+    def get(self, request, club_id=None, fmt='pdf'):
+        from reports import weekly
+
+        if fmt not in ('pdf', 'xlsx'):
+            raise NotFound()
+        data = weekly.build(_team(self), _date(request.query_params.get('date')), _lang(request))
+        return _file(weekly.pdf(data) if fmt == 'pdf' else weekly.xlsx(data), fmt, f"week-{data['start'].isoformat()}")
 
 
 LOGO_MAX_BYTES = 400 * 1024

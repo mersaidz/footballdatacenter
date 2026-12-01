@@ -232,3 +232,32 @@ def test_second_half_judged_against_the_players_own_habit():
     assert judge_half(ch(10, 25, 18, 9), never_drops)['verdict'] == 'better'
     assert judge_half(ch(-12, -25, 0, 0), {'dist': [0, 1]})['verdict'] == 'no_history_drop'   # 2 matches: plain rule
     assert judge_half(ch(-12, 0, 0, 0), None)['verdict'] == 'no_history'
+
+
+def test_session_report_against_match_and_usual_md(make_member, club, season):
+    from reports import session as report
+    team, sessions, (gk, steady, spike) = season
+    s = sessions[-3]                                                     # day 32: MD-2, earlier MD-2s exist
+    data = report.build(team, s, 'ru')
+    by = {r['name']: r for r in data['rows'] + data['keepers']}
+    assert by['Steady Eddie']['pct']['dist'] == round(5000 / 9000 * 100)  # 5 km against his 9 km per 90 in matches
+    assert data['team_kpi']['dist']['usual'] is not None and data['usual_sessions'] == 4
+    assert by['Gil Keeper']['gk'] and by['Gil Keeper'] in data['keepers']
+    _, coach = make_member(club, 'head_coach')
+    assert coach.get(u(club, f'reports/session/{s.pk}.pdf')).content[:4] == b'%PDF'
+    assert coach.get(u(club, f'reports/session/{s.pk}.xlsx')).status_code == 200
+    assert coach.get(u(club, f'reports/session/{sessions[-1].pk}.pdf')).status_code == 404     # a match has its own report
+
+
+def test_weekly_report(make_member, club, season):
+    from reports import weekly
+    team, sessions, _ = season
+    day = sessions[29].start.date()                                      # Thu 30 Jul: week 27 Jul – 2 Aug, the big one
+    data = weekly.build(team, day, 'ru')
+    assert data['start'].weekday() == 0 and (data['end'] - data['start']).days == 6
+    spiky = next(r for r in data['rows'] if r['name'] == 'Spiky Sam')
+    assert spiky['vs_prev'] and spiky['vs_prev'] > 50 and spiky['level'] in ('reduce', 'hold')
+    _, coach = make_member(club, 'head_coach')
+    r = coach.get(u(club, f'reports/week.pdf?date={day.isoformat()}'))
+    assert r.status_code == 200 and r.content[:4] == b'%PDF' and f'week-{data["start"].isoformat()}' in r['Content-Disposition']
+    assert coach.get(u(club, 'reports/week.xlsx')).status_code == 200

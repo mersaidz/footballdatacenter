@@ -5,6 +5,11 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    unit_au: 'у.е.',
+    session_report: 'Отчёт по тренировке',
+    week_pdf: 'Неделя PDF',
+    week_xlsx: 'Неделя Excel',
+    week_report_hint: 'Отчёт за неделю (пн–вс) с этим матчем',
     th_md1_minutes: 'MD+1: в восстановительную группу, если сыграл от, минут',
     th_pct_green: 'Матчевый отчёт: зелёный, если от % обычного матча',
     th_pct_red: 'Матчевый отчёт: красный, если ниже % обычного матча',
@@ -258,6 +263,11 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    unit_au: 'AU',
+    session_report: 'Session report',
+    week_pdf: 'Week PDF',
+    week_xlsx: 'Week Excel',
+    week_report_hint: 'Report for the week (Mon–Sun) with this match',
     th_md1_minutes: 'MD+1: recovery group if played at least, minutes',
     th_pct_green: 'Match report: green from % of the usual match',
     th_pct_red: 'Match report: red below % of the usual match',
@@ -505,6 +515,11 @@ const D = {
     installed: 'installed', choose_metrics: 'Pick up to 12 metrics', role: 'Role', club: 'Club', cancel: 'Cancel',
   },
   kk: {
+    unit_au: 'ш.б.',
+    session_report: 'Жаттығу есебі',
+    week_pdf: 'Апта PDF',
+    week_xlsx: 'Апта Excel',
+    week_report_hint: 'Осы матч бар аптаның есебі (дс–жс)',
     th_md1_minutes: 'MD+1: қалпына келтіру тобына, егер кемінде осынша минут ойнаса',
     th_pct_green: 'Матч есебі: әдеттегі матчтың осы %-ынан бастап жасыл',
     th_pct_red: 'Матч есебі: әдеттегі матчтың осы %-ынан төмен қызыл',

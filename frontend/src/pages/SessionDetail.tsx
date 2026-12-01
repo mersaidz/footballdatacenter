@@ -46,6 +46,11 @@ export default function SessionDetail() {
               onClick={() => download(clubPath(`reports/match/${d.session.id}.${f}?lang=${getLang()}`), `match-${d.session.date}.${f}`).catch(() => alert(t('download_failed')))}>
               <Icon d={ICONS.download} />{t(f === 'pdf' ? 'download_pdf' : 'download_xlsx')}</button>
           ))}
+          {d.session.type !== 'match' && !DEMO && (['pdf', 'xlsx'] as const).map((f) => (
+            <button key={f} type="button" className="pill" title={t('session_report')}
+              onClick={() => download(clubPath(`reports/session/${d.session.id}.${f}?lang=${getLang()}`), `session-${d.session.date}.${f}`).catch(() => alert(t('download_failed')))}>
+              <Icon d={ICONS.download} />{t(f === 'pdf' ? 'download_pdf' : 'download_xlsx')}</button>
+          ))}
           <button className="pill" disabled={!d.session.previous_id} onClick={() => { setPeriod(null); nav(`/sessions/${d.session.previous_id}`); }}><Icon d={ICONS.left} />{t('previous')}</button>
           <button className="pill" disabled={!d.session.next_id} onClick={() => { setPeriod(null); nav(`/sessions/${d.session.next_id}`); }}>{t('next')}<Icon d={ICONS.right} /></button>
         </>}
@@ -101,7 +106,7 @@ export default function SessionDetail() {
                       <th key={k} className="right" aria-sort={sort?.key === k ? (sort.dir === -1 ? 'descending' : 'ascending') : 'none'}>
                         <button className="sort" onClick={() => setSort({ key: k, dir: sort?.key === k && sort.dir === -1 ? 1 : -1 })} title={k === 'srpe' ? t('internal_hint') : t('rpe_q')}>
                           <span style={{ color: sort?.key === k ? 'var(--text)' : undefined, textAlign: 'right' }}>{k === 'rpe' ? 'RPE' : 'sRPE'}{sort?.key === k ? (sort.dir === -1 ? ' ↓' : ' ↑') : ''}</span>
-                          <span className="small faint" style={{ fontWeight: 300, textAlign: 'right' }}>{k === 'rpe' ? '0–10' : 'AU'}</span>
+                          <span className="small faint" style={{ fontWeight: 300, textAlign: 'right' }}>{k === 'rpe' ? '0–10' : t('unit_au')}</span>
                         </button>
                       </th>
                     ))}

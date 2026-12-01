@@ -15,6 +15,7 @@ from core.models import AuditLog
 from core.services.audit import log_event
 from football.models import ActivityPeriod, Event, Match, PeriodRoleMapping, PlayerAvailability, PlayerLoad
 from football.services.loads import is_match_context, recompute_loads
+from metrics.labels import localize, metric_dict
 from providers.models import ExternalIdentity
 from providers.services.identity import RelinkError, relink_player
 
@@ -152,8 +153,8 @@ class PlayerLoadViewSet(ClubReadOnlyViewSet):
         by_id = {l.pk: l for l in PlayerLoad.objects.filter(pk__in=[r['id'] for r in response.data['results']])}
         for row in response.data['results']:
             load = by_id[row['id']]
-            row['values'] = [{'key': d.key, 'label': d.short_label or d.label, 'unit': d.unit,
-                              'value': value_of(load, d, display)} for d in ordered]
+            row['values'] = [{'key': m['key'], 'label': m['short_label'], 'unit': m['unit'],
+                              'value': value_of(load, d, display)} for d, m in ((d, metric_dict(d)) for d in ordered)]
         response.data['metric_set'] = {'id': ms.pk if ms else None, 'name': ms.name if ms else 'Core',
                                        'display': display}
         return response
@@ -604,8 +605,8 @@ class MetricSetViewSet(ClubScopedMixin, viewsets.ModelViewSet):
             ensure_core_metrics(self.club)
             return Response({'id': None, 'name': 'Core', 'display': 'absolute', 'is_default': True, 'is_club': True,
                              'metric_keys': [m['key'] for m in CORE_METRICS],
-                             'metrics': [{'key': m['key'], 'label': m['label'], 'short_label': m['short_label'],
-                                          'unit': m['unit'], 'category': m['category']} for m in CORE_METRICS]})
+                             'metrics': [dict(zip(('label', 'short_label', 'unit'), localize(m['key'], m['label'], m['short_label'], m['unit'])),
+                                              key=m['key'], category=m['category']) for m in CORE_METRICS]})
         return Response(self.get_serializer(ms).data)
 
     @action(detail=False)

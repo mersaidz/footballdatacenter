@@ -84,7 +84,7 @@ export default function SessionDetail() {
               </div>
             )}
             <section className="card flush">
-              <div className="head"><h2>{t('nav_players')} · {rows.length}</h2>
+              <div className="head"><h2>{d.metric_set.keepers_only ? t('gk_group') : t('nav_players')} · {rows.length}{d.metric_set.keepers_only && <span className="small muted" style={{ fontWeight: 400 }}> · {t('keepers_only_hint')}</span>}</h2>
                 <span className="row small muted" style={{ gap: 14 }}>
                   <span>{d.rpe.mean != null ? t('rpe_summary', { v: num(d.rpe.mean, 1), a: d.rpe.answered, n: d.rpe.squad }) : t('rpe_none')}</span>
                   <span>{t('sort_hint')}</span></span></div>

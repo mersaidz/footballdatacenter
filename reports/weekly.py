@@ -17,7 +17,7 @@ from football.models import PlayerLoad
 from football.services import performance as perf
 
 from . import kit
-from .columns import columns, combine, default_metrics
+from .columns import columns, combine, default_metrics, keepers_only
 from .daily import ACCENT, MUTED, STATUS_COLOR, acwr_color
 
 TEXTS = {
@@ -70,7 +70,8 @@ def build(team, day: date | None, lang: str, metrics=None) -> dict:
     from wellness.services import internal_load
 
     w = kit.TextsWords(lang, TEXTS, team.club)
-    cols = columns(metrics or default_metrics(team.club))
+    defs = metrics or default_metrics(team.club)
+    cols = columns(defs)
     day = day or perf.last_session_day(team) or timezone.localdate()
     start, end = week_of(day)
     gk = perf.goalkeepers(team)
@@ -125,6 +126,8 @@ def build(team, day: date | None, lang: str, metrics=None) -> dict:
                'level': s.get('level'), 'acwr': s.get('acwr_distance'), 'gk': pid in gk, 'cols': combine(week_loads[pid], cols)}
         (keepers if row['gk'] else out).append(row)
     out.sort(key=lambda r: -r['dist'])
+    if keepers_only(defs) and keepers:
+        out = []                                                       # a keepers' set: the keepers only
     keepers.sort(key=lambda r: r['n'] or 99)
 
     def per_player(k, metric):

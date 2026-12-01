@@ -79,8 +79,9 @@ def metric_columns(club, user, params):
     defs = {d.key: d for d in MetricDefinition.objects.filter(club=club, key__in=keys)}
     ordered = [defs[k] for k in keys if k in defs]
     display = params.get('display') or (ms.display if ms else 'absolute')
+    from reports.columns import keepers_only
     meta = {'id': ms.pk if ms else None, 'name': ms.name if ms else 'Core', 'display': display,
-            'metrics': [metric_dict(d, aggregation=d.aggregation) for d in ordered]}
+            'metrics': [metric_dict(d, aggregation=d.aggregation) for d in ordered], 'keepers_only': keepers_only(ordered)}
     return ordered, display, meta
 
 
@@ -105,7 +106,14 @@ class SessionViewSet(ClubScopedMixin, viewsets.ViewSet):
             by_player_period.setdefault(pl.player_id, {})[pl.period_id] = {d.key: value_of(pl, d, display) for d in defs}
         rpe = rpe_for_session(session)
         rows = []
-        for load in PlayerLoad.objects.filter(training_session=session).select_related('player').order_by('-duration_min'):
+        loads = PlayerLoad.objects.filter(training_session=session).select_related('player').order_by('-duration_min')
+        if meta['keepers_only']:                          # a keepers' set: the 2-3 keepers, not the whole squad
+            gk = perf.goalkeepers(session.team)
+            if loads.filter(player_id__in=gk).exists():
+                loads = loads.filter(player_id__in=gk)
+            else:
+                meta['keepers_only'] = False              # positions not set yet: better everyone than an empty table
+        for load in loads:
             p = load.player
             rows.append({
                 'player_id': p.pk, 'name': p.display_name, 'shirt_number': p.shirt_number, 'position': p.primary_position,

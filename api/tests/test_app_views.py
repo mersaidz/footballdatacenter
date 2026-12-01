@@ -282,3 +282,20 @@ def test_reports_print_the_chosen_metric_set(make_member, club, season):
     from openpyxl import load_workbook
     ws = load_workbook(BytesIO(r.content)).active
     assert [ws.cell(row=3, column=c).value for c in (3, 4)] == ['Мин', 'PL, у.е.']
+
+
+def test_keepers_set_shows_only_keepers(make_member, club, season):
+    from metrics.models import MetricDefinition, MetricSet
+    from reports import session as report
+    team, sessions, (gk, steady, spike) = season
+    for key in ('total_goalkeeping_dives', 'total_dive_load'):
+        MetricDefinition.objects.create(club=club, key=key, label=key, category='goalkeeping', aggregation='sum')
+    user, coach = make_member(club, 'head_coach')
+    ms = MetricSet.objects.create(club=club, owner=user, name='GK', metric_keys=['duration', 'total_goalkeeping_dives', 'total_dive_load'])
+    data = coach.get(u(club, f'sessions/{sessions[-3].pk}/?metric_set={ms.pk}')).data
+    assert data['metric_set']['keepers_only'] and [r['name'] for r in data['rows']] == ['Gil Keeper']
+    assert len(coach.get(u(club, f'sessions/{sessions[-3].pk}/')).data['rows']) == 3            # the default set: everyone
+    defs = list(MetricDefinition.objects.filter(club=club, key__in=ms.metric_keys))
+    rep = report.build(team, sessions[-3], 'ru', defs)
+    assert rep['gk_only'] and not rep['rows'] and [r['name'] for r in rep['keepers']] == ['Gil Keeper']
+    assert coach.get(u(club, f'reports/session/{sessions[-3].pk}.pdf?metric_set={ms.pk}')).content[:4] == b'%PDF'

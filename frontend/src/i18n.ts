@@ -5,6 +5,7 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    keepers_only_hint: 'вратарский набор: показаны только вратари',
     report_metrics_default: 'Набор по умолчанию',
     report_metrics_hint: 'Какие показатели попадут в недельный отчёт',
     unit_au: 'у.е.',
@@ -265,6 +266,7 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    keepers_only_hint: 'keepers’ set: only keepers shown',
     report_metrics_default: 'Default set',
     report_metrics_hint: 'Which measures go into the weekly report',
     unit_au: 'AU',
@@ -519,6 +521,7 @@ const D = {
     installed: 'installed', choose_metrics: 'Pick up to 12 metrics', role: 'Role', club: 'Club', cancel: 'Cancel',
   },
   kk: {
+    keepers_only_hint: 'қақпашылар жиыны: тек қақпашылар көрсетілген',
     report_metrics_default: 'Әдепкі жиын',
     report_metrics_hint: 'Апталық есепке қай көрсеткіштер кіреді',
     unit_au: 'ш.б.',

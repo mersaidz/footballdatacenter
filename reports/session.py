@@ -17,7 +17,7 @@ from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSess
 from football.services import performance as perf
 
 from . import kit
-from .columns import MAX_PDF, columns, default_metrics, one
+from .columns import MAX_PDF, columns, default_metrics, keepers_only, one
 from .daily import INK, MUTED
 
 TEXTS = {
@@ -35,7 +35,7 @@ TEXTS = {
         'partial': 'часть тренировки', 'alternate': 'индивидуально',
         'gk_note': 'Вратари отдельно: их нагрузку описывают PlayerLoad и нырки, а не беговые метрики.',
         'no_drills': 'В OpenField тренировка не разбита на упражнения.',
-        'md_none': 'без привязки к матчу', 'sheet_drills': 'Упражнения', 'min_unit': 'мин',
+        'keepers': 'Вратари', 'keepers_hint': 'Вратарский набор метрик: в отчёте только вратари.', 'md_none': 'без привязки к матчу', 'sheet_drills': 'Упражнения', 'min_unit': 'мин',
         'more_in_excel': 'Ещё {n} показателей набора — в Excel.',
     },
     'en': {
@@ -52,7 +52,7 @@ TEXTS = {
         'partial': 'part of the session', 'alternate': 'individual',
         'gk_note': 'Keepers apart: PlayerLoad and dives describe their load, not running.',
         'no_drills': 'The session is not split into drills in OpenField.',
-        'md_none': 'not tied to a match', 'sheet_drills': 'Drills', 'min_unit': 'min',
+        'keepers': 'Goalkeepers', 'keepers_hint': 'A keepers’ metric set: only keepers are in the report.', 'md_none': 'not tied to a match', 'sheet_drills': 'Drills', 'min_unit': 'min',
         'more_in_excel': '{n} more measures of the set are in Excel.',
     },
 }
@@ -80,7 +80,8 @@ def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
     from wellness.services import rpe_for_session
 
     w = kit.TextsWords(lang, TEXTS, team.club)
-    cols = columns(metrics or default_metrics(team.club))
+    defs = metrics or default_metrics(team.club)
+    cols = columns(defs)
     day = session.start.date()
     gk = perf.goalkeepers(team)
     loads = list(PlayerLoad.objects.filter(training_session=session).select_related('player'))
@@ -126,6 +127,9 @@ def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
                'cols': one(pl, cols)}
         (keepers if row['gk'] else rows).append(row)
     rows.sort(key=lambda r: (bool(r['note']), -r['v']['dist']))
+    gk_only = keepers_only(defs) and bool(keepers)
+    if gk_only:
+        rows = []
     keepers.sort(key=lambda r: r['n'] or 99)
 
     # drills
@@ -145,7 +149,7 @@ def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
     return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session, 'date': day,
             'md': session.md_code, 'duration': round((end - session.start).total_seconds() / 60),
             'team_kpi': team_kpi, 'full_n': now['n'] if now else 0, 'usual_sessions': usual['sessions'] if usual else 0,
-            'rows': rows, 'keepers': keepers, 'drills': drills, 'cols': cols,
+            'rows': rows, 'keepers': keepers, 'drills': [] if gk_only else drills, 'cols': cols, 'gk_only': gk_only,
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
 
 
@@ -170,9 +174,10 @@ def pdf(data: dict) -> bytes:
         if k['usual']:
             lines.append(w('usual_md', md=data['md'], v=w.num(k['usual']) + unit) if data['md'] else w('usual_day', v=w.num(k['usual']) + unit))
         return (w(f'k_{key}'), val, '<br/>'.join(lines) or w('no_usual'))
-    story += [Paragraph(w('team'), st['h2']), Spacer(1, 4),
-              kit.tiles(st, width, [tile('dist', ' м'), tile('hsr', ' м'), tile('spr', ' м'), tile('ad', ''), tile('pl', '')]),
-              Spacer(1, 3), Paragraph(w('tiles_hint', n=data['full_n']), st['small']), Spacer(1, 10)]
+    if not data['gk_only']:                    # the team's running says nothing about a keepers' session
+        story += [Paragraph(w('team'), st['h2']), Spacer(1, 4),
+                  kit.tiles(st, width, [tile('dist', ' м'), tile('hsr', ' м'), tile('spr', ' м'), tile('ad', ''), tile('pl', '')]),
+                  Spacer(1, 3), Paragraph(w('tiles_hint', n=data['full_n']), st['small']), Spacer(1, 10)]
 
     # players: the columns of the chosen metric set; % of his match under distance and HSR, % of his best under Vmax
     cols = data['cols'][:MAX_PDF]
@@ -194,15 +199,19 @@ def pdf(data: dict) -> bytes:
     gk_row = [len(data['rows']) + 1] if data['keepers'] and data['rows'] else []
     rest = 1 - 0.05 - 0.2
     frac = [0.05, 0.2] + [rest * 0.86 / len(cols)] * len(cols) + [rest * 0.06, rest * 0.08]
-    story += [Paragraph(w('players'), st['h2']), Spacer(1, 2), Paragraph(w('players_hint'), st['small']), Spacer(1, 4),
+    story += [Paragraph(w('keepers') if data['gk_only'] else w('players'), st['h2']), Spacer(1, 2),
+              Paragraph(w('keepers_hint') if data['gk_only'] else w('players_hint'), st['small']), Spacer(1, 4),
               kit.table(body, width, frac, rule_rows=gk_row)]
     if len(data['cols']) > MAX_PDF:
         story += [Spacer(1, 3), Paragraph(w('more_in_excel', n=len(data['cols']) - MAX_PDF), st['small'])]
-    if data['keepers']:
+    if data['keepers'] and not data['gk_only']:
         story += [Spacer(1, 3), Paragraph(w('gk_note'), st['small'])]
 
-    story += [Spacer(1, 12), Paragraph(w('drills'), st['h2']), Spacer(1, 2)]
-    if data['drills']:
+    if not data['gk_only']:
+        story += [Spacer(1, 12), Paragraph(w('drills'), st['h2']), Spacer(1, 2)]
+    if data['gk_only']:
+        pass
+    elif data['drills']:
         head = [w('c_drill'), w('c_role'), w('c_min'), w('c_players_n'), w('c_dist'), w('c_mmin'), w('c_hsr_min'), w('c_ad_min'), w('c_pl_min')]
         body = [[Paragraph(h, st['th'] if i < 2 else st['th_r']) for i, h in enumerate(head)]]
         top = max(x['per_min']['dist'] for x in data['drills'])

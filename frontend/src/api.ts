@@ -115,7 +115,7 @@ export interface SessionSummary {
   duration: number | null; distance: number | null; hsr: number | null; sprint: number | null;
 }
 export interface MetricCol { key: string; label: string; short_label: string; unit: string; category: string; aggregation: string }
-export interface MetricSetMeta { id: number | null; name: string; display: string; metrics: MetricCol[] }
+export interface MetricSetMeta { id: number | null; name: string; display: string; metrics: MetricCol[]; keepers_only?: boolean }
 export interface SessionDetail {
   session: { id: number; date: string; start: string; end: string | null; name: string; md: string; type: string; previous_id: number | null; next_id: number | null };
   metric_set: MetricSetMeta;

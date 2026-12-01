@@ -11,6 +11,12 @@ from metrics.services import CORE_METRICS, ensure_core_metrics, value_of
 MAX_PDF = 10        # columns that still read on a page; the rest go to Excel only
 
 
+def keepers_only(defs) -> bool:
+    """A keepers' set (two or more goalkeeping measures: dives, dive load, jumps…) is about keepers only."""
+    from metrics.models import Category
+    return sum(1 for d in defs if d.category == Category.GOALKEEPING) >= 2
+
+
 def default_metrics(club) -> list[MetricDefinition]:
     ensure_core_metrics(club)
     keys = [m['key'] for m in CORE_METRICS]

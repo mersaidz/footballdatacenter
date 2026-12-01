@@ -132,5 +132,5 @@ def test_unnamed_periods_matched_on_time_and_length(club, team):
     cut = [('', 0, 15), ('Period 2', 15, 12), ('3', 30, 20), ('', 52, 10)]      # a club that only splits the session
     periods = [N(name=n, start=t0 + timedelta(minutes=a), end=t0 + timedelta(minutes=a + d)) for n, a, d in cut]
     blocks = P.parse('Разминка 15 мин: бег, рондо 15 мин\nОсновная: 6х6 3х4 мин пауза 1 мин, 8х8 20 мин\nЗаключительная: удары 10 мин')
-    got = {blocks[i].title: periods.index(p) for i, p in match_blocks(blocks, periods).items()}
-    assert got == {'Рондо': 0, 'Игра 6х6': 1, 'Игра 8х8': 2, 'Удары': 3}
+    got = {blocks[i].title: [periods.index(p) for p in ps] for i, ps in match_blocks(blocks, periods).items()}
+    assert got == {'Рондо': [0], 'Игра 6х6': [1], 'Игра 8х8': [2], 'Удары': [3]}

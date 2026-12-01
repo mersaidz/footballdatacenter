@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 from statistics import mean
 
 from django.db import transaction
+from django.utils.translation import get_language
 
 from football.models import ActivityPeriod, PeriodLoad, PlayerLoad
 from football.services import performance as perf
@@ -107,7 +108,7 @@ def _named(period) -> bool:
     return bool(period.name) and not GENERIC_NAME.match(period.name)
 
 
-def match_blocks(blocks, periods) -> dict[int, ActivityPeriod]:
+def match_blocks(blocks, periods) -> dict[int, list[ActivityPeriod]]:
     """
     Plan blocks to recorded pieces of the session, keeping the order. What decides:
       - the name, when the club names its drills in OpenField (rondo ~ "Rondo 5v2", 8х8 ~ "SSG 8v8");
@@ -125,7 +126,7 @@ def match_blocks(blocks, periods) -> dict[int, ActivityPeriod]:
         offsets[i] = clock
         clock += float(b.minutes or 0) + float(b.rest_min or 0)
     timed = clock > 0
-    out, start = {}, 0
+    out, start, extra_parts = {}, 0, {}
     for i, b in enumerate(blocks):
         if b.part == 'gym':
             continue
@@ -146,7 +147,26 @@ def match_blocks(blocks, periods) -> dict[int, ActivityPeriod]:
         if best is not None and best_score >= 0.35:
             out[i] = best
             start = best_j + 1
-    return out
+            # "3х10 мин": OpenField often records each series as its own piece; take the next ones that look the same
+            for _ in range((b.series or 1) - 1):
+                if start >= len(periods):
+                    break
+                nxt = periods[start]
+                if _named(best) and _named(nxt):
+                    same = _norm(nxt.name) == _norm(best.name)
+                else:
+                    rep = float(b.rep_min) if b.rep_min else (best.end - best.start).total_seconds() / 60
+                    same = abs((nxt.end - nxt.start).total_seconds() / 60 - rep) <= max(3, 0.35 * rep)
+                if not same:
+                    break
+                extra_parts.setdefault(i, []).append(nxt)
+                start += 1
+    return {i: [p] + extra_parts.get(i, []) for i, p in out.items()}
+
+
+def _piece(n: int) -> str:
+    """An unnamed OpenField period, by its place in the session."""
+    return f'Piece {n}' if (get_language() or 'ru').startswith('en') else f'Отрезок {n}'
 
 
 def drill_periods(session) -> list:
@@ -191,18 +211,21 @@ def fact(plan: TrainingPlan, blocks=None) -> dict | None:
     pairs = match_blocks(blocks, periods)
     rows = []
     for i, b in enumerate(blocks):
-        p = pairs.get(i)
+        ps = pairs.get(i)
         row = {'title': b.title or b.text[:40], 'part': b.part, 'planned_min': float(b.minutes) if b.minutes else None, 'period': None}
-        if p is not None:
-            mins = (p.end - p.start).total_seconds() / 60
-            a = _team_avg(by_period[p.pk], set()) if by_period[p.pk] else None
-            row['period'] = {'id': p.pk, 'name': p.name, 'minutes': round(mins), 'players': a['players'] if a else 0,
-                             'm_min': round(a['dist'] / mins) if a and mins else None,
-                             'hsr_min': round(a['hsr'] / mins, 1) if a and mins else None,
-                             'ad_min': round(a['ad'] / mins, 2) if a and mins else None}
+        if ps:
+            mins = sum((p.end - p.start).total_seconds() / 60 for p in ps)
+            avgs = [a for a in (_team_avg(by_period[p.pk], set()) for p in ps if by_period[p.pk]) if a]
+            tot = {k: sum(a[k] for a in avgs) for k in ('dist', 'hsr', 'ad')} if avgs else None
+            name = ps[0].name or _piece(periods.index(ps[0]) + 1)
+            row['period'] = {'id': ps[0].pk, 'name': name + (f' ×{len(ps)}' if len(ps) > 1 else ''), 'parts': len(ps),
+                             'minutes': round(mins), 'players': max((a['players'] for a in avgs), default=0),
+                             'm_min': round(tot['dist'] / mins) if tot and mins else None,
+                             'hsr_min': round(tot['hsr'] / mins, 1) if tot and mins else None,
+                             'ad_min': round(tot['ad'] / mins, 2) if tot and mins else None}
         rows.append(row)
-    used = {p.pk for p in pairs.values()}
-    extra = [{'name': p.name, 'minutes': round((p.end - p.start).total_seconds() / 60)} for p in periods if p.pk not in used]
+    used = {p.pk for ps in pairs.values() for p in ps}
+    extra = [{'name': p.name or _piece(periods.index(p) + 1), 'minutes': round((p.end - p.start).total_seconds() / 60)} for p in periods if p.pk not in used]
     return {'session': {'id': session.pk, 'name': session.name, 'md': session.md_code},
             'minutes': minutes, 'planned_minutes': planned_minutes(blocks),
             'team': {k: round(v) for k, v in avg.items()} if avg else None,

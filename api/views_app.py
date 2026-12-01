@@ -306,9 +306,13 @@ class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
     def _payload(self):
         from football.services import thresholds as T
         th = T.for_club(self.club)
+        from football.services import day_load
+        stored = self.club.load_settings or {}
         return {'values': T.as_dict(th), 'defaults': T.as_dict(T.DEFAULT),
                 'limits': {k: {'min': lo, 'max': hi, 'step': st} for k, (lo, hi, st) in T.LIMITS.items()},
-                'changed': sorted(self.club.load_settings or {})}
+                'changed': sorted(k for k in stored if k != 'md_targets') + (['md_targets'] if stored.get('md_targets') else []),
+                'md_targets': day_load.md_targets(self.club), 'md_targets_default': day_load.DEFAULT_MD_TARGETS,
+                'md_tolerance': day_load.TARGET_TOLERANCE, 'min_history': day_load.MIN_HISTORY}
 
     def get(self, request, club_id=None):
         return Response(self._payload())
@@ -326,6 +330,23 @@ class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
             cleaned = T.clean(request.data.get('values') or {})
         except T.ThresholdError as e:
             raise ValidationError({e.field: msgs.get(e.code, e.code)})
-        self.club.load_settings = cleaned
+        targets = (self.club.load_settings or {}).get('md_targets') or {}
+        if 'md_targets' in request.data:
+            import re
+            from football.services import day_load
+            targets = {}
+            for k, v in (request.data.get('md_targets') or {}).items():
+                key = day_load.md_key(k)
+                if not re.fullmatch(r'MD([+-]\d)?', key):
+                    raise ValidationError({'md_targets': _('Day codes look like MD-3 or MD+1.')})
+                try:
+                    v = int(v)
+                except (TypeError, ValueError):
+                    raise ValidationError({'md_targets': _('Enter a number.')})
+                if not 10 <= v <= 120:
+                    raise ValidationError({'md_targets': _('Outside the allowed range.')})
+                if day_load.DEFAULT_MD_TARGETS.get(key) != v:
+                    targets[key] = v
+        self.club.load_settings = {**cleaned, **({'md_targets': targets} if targets else {})}
         self.club.save(update_fields=['load_settings'])
         return Response(self._payload())

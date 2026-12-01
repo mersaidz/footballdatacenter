@@ -11,14 +11,12 @@ from django.db import transaction
 from django.utils.translation import get_language
 
 from football.models import ActivityPeriod, PeriodLoad, PlayerLoad
+from football.services import day_load
 from football.services import performance as perf
 
 from . import parse as P
 from .models import PlanBlock, TrainingPlan
 
-LOAD_ORDER = ['recovery', 'low', 'medium', 'high', 'max']
-# team distance of the day against the team's usual training day (28 days): which load it really was
-LOAD_BANDS = [(0.55, 'recovery'), (0.8, 'low'), (1.1, 'medium'), (1.35, 'high'), (99, 'max')]
 SKIP_PERIOD_ROLES = ('segment', 'rehab', 'first_half', 'second_half', 'extra_time_1', 'extra_time_2', 'penalties')
 
 
@@ -61,23 +59,6 @@ def _team_avg(loads, gk) -> dict | None:
         return None
     vs = [_v(x) for x in full]
     return {k: mean(v[k] for v in vs) for k in ('dist', 'hsr', 'ad', 'pl', 'min')} | {'players': len(full)}
-
-
-def _usual_training(team, day: date, gk) -> float | None:
-    """The team's usual training-day distance over the 4 weeks before (sessions with 5+ players)."""
-    days = defaultdict(list)
-    for x in PlayerLoad.objects.filter(training_session__team=team, training_session__start__date__lt=day,
-                                       training_session__start__date__gte=day - timedelta(28)) \
-            .exclude(training_session__session_type='match').select_related('training_session'):
-        days[x.training_session_id].append(x)
-    avgs = [a['dist'] for a in (_team_avg(v, gk) for v in days.values() if len(v) >= 5) if a]
-    return mean(avgs) if avgs else None
-
-
-def actual_load(ratio: float | None) -> str | None:
-    if ratio is None:
-        return None
-    return next(level for top, level in LOAD_BANDS if ratio < top)
 
 
 _SYN = [('рондо', 'rondo'), ('квадрат', 'rondo'), ('разминк', 'warm'), ('заминк', 'cool'), ('удар', 'shoot'), ('завершен', 'finish'),
@@ -299,13 +280,9 @@ def fact(plan: TrainingPlan, blocks=None) -> dict | None:
     mine = [x for x in loads if x.training_session_id == session.pk]
     avg = _team_avg(mine, gk)
     minutes = round((session.end - session.start).total_seconds() / 60) if session.end else (round(avg['min']) if avg else None)
-    usual = _usual_training(plan.team, plan.date, gk) if plan.kind != plan.Kind.MATCH else None
-    ratio = round(avg['dist'] / usual, 2) if avg and usual else None
-    real = actual_load(ratio)
-    verdict = None
-    if plan.load and real:
-        d = LOAD_ORDER.index(real) - LOAD_ORDER.index(plan.load)
-        verdict = 'as_planned' if d == 0 else 'higher' if d > 0 else 'lower'
+    day = day_load.compare(session) if plan.kind != plan.Kind.MATCH else None
+    real = day['load'] if day else None
+    verdict = day_load.load_verdict(plan.load, real)
 
     blocks = list(blocks if blocks is not None else plan.blocks.all())
     periods = drill_periods(session)
@@ -326,7 +303,7 @@ def fact(plan: TrainingPlan, blocks=None) -> dict | None:
     return {'session': {'id': session.pk, 'name': session.name, 'md': session.md_code},
             'minutes': minutes, 'planned_minutes': planned_minutes(blocks),
             'team': {k: round(v) for k, v in avg.items()} if avg else None,
-            'usual_dist': round(usual) if usual else None, 'ratio': ratio, 'load': real, 'verdict': verdict,
+            'day': day, 'load': real, 'verdict': verdict,
             'blocks': rows, 'unplanned': extra}
 
 

@@ -147,19 +147,22 @@ const TH_GROUPS = [
   ['th_group_status', ['reduce_above', 'hold_above', 'build_below', 'build_hsr_below', 'vmax_pct', 'vmax_days', 'no_session_days', 'returning_days']],
   ['th_group_match', ['md1_minutes', 'pct_green', 'pct_red']],
 ] as const;
-interface LoadSettings { values: Record<string, number>; defaults: Record<string, number>; limits: Record<string, { min: number; max: number; step: number }>; changed: string[] }
+interface LoadSettings { values: Record<string, number>; defaults: Record<string, number>; limits: Record<string, { min: number; max: number; step: number }>; changed: string[];
+  md_targets: Record<string, number>; md_targets_default: Record<string, number>; md_tolerance: number; min_history: number }
+const MD_DAYS = ['MD+1', 'MD+2', 'MD-6', 'MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1'];
 
 function ThresholdsCard() {
   const q = useApi<LoadSettings>(clubPath('load-settings/'));
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [mdDraft, setMdDraft] = useState<Record<string, string> | null>(null);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
   const d = q.data;
   const val = (k: string) => draft?.[k] ?? String(d?.values[k] ?? '');
-  const save = (values: Record<string, string | number>) => {
+  const save = (values: Record<string, string | number>, md_targets?: Record<string, string | number>) => {
     setErr(''); setSaved(false);
-    api<LoadSettings>(clubPath('load-settings/'), { method: 'PUT', body: JSON.stringify({ values }) })
-      .then((r) => { q.setData(r); setDraft(null); setThresholds(r.values); setSaved(true); })
+    api<LoadSettings>(clubPath('load-settings/'), { method: 'PUT', body: JSON.stringify({ values, md_targets: md_targets ?? { ...(d?.md_targets || {}), ...(mdDraft || {}) } }) })
+      .then((r) => { q.setData(r); setDraft(null); setMdDraft(null); setThresholds(r.values); setSaved(true); })
       .catch((e: ApiError) => setErr(e.detail));
   };
   const fmt = (k: string, v: number) => (Number.isInteger(d?.limits[k]?.step) ? String(v) : num(v, 2));
@@ -192,12 +195,29 @@ function ThresholdsCard() {
           </div>
         )}
       </State>
+      {d && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span className="small muted" style={{ padding: '8px 0 0', fontWeight: 500 }}>{t('th_md_title')}</span>
+        <span className="small muted">{t('th_md_hint', { t: d.md_tolerance, n: d.min_history })}</span>
+        <div className="row" style={{ gap: 10 }}>
+          {MD_DAYS.map((k) => {
+            const v = mdDraft?.[k] ?? String(d.md_targets[k] ?? '');
+            return (
+              <label key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span className="small" style={{ color: Number(v) !== d.md_targets_default[k] ? 'var(--accent-text)' : undefined }}>{k}</span>
+                <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                  <input className="input num" type="number" min={10} max={120} style={{ width: 72, textAlign: 'right' }} value={v}
+                    onChange={(e) => { setSaved(false); setMdDraft({ ...(mdDraft || {}), [k]: e.target.value }); }} />%</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>}
       <span className="small muted">{t('th_note')}</span>
       {err && <div role="alert" style={{ color: 'var(--red)' }}>{err}</div>}
       <div className="row">
-        <button className="btn" disabled={!draft} onClick={() => save({ ...(d?.values || {}), ...(draft || {}) })}>{t('save')}</button>
-        {draft && <button className="pill" onClick={() => setDraft(null)}>{t('cancel')}</button>}
-        {!!d?.changed.length && <button className="pill" onClick={() => save({})}>{t('th_reset')}</button>}
+        <button className="btn" disabled={!draft && !mdDraft} onClick={() => save({ ...(d?.values || {}), ...(draft || {}) })}>{t('save')}</button>
+        {(draft || mdDraft) && <button className="pill" onClick={() => { setDraft(null); setMdDraft(null); }}>{t('cancel')}</button>}
+        {!!d?.changed.length && <button className="pill" onClick={() => save({}, {})}>{t('th_reset')}</button>}
         {saved && <span className="small" style={{ color: 'var(--green)' }}>{t('saved')}</span>}
       </div>
     </section>

@@ -92,36 +92,57 @@ def test_copy_week_and_player_schedule(make_member, club, team):
 
 def test_plan_against_fact_and_library(make_member, club, team):
     players = [Player.objects.create(club=club, full_name=f'P{i}', current_team=team) for i in range(6)]
-    # four usual days of 5 km, then the planned day of 8 km with two drills recorded
-    for k in range(4):
-        s = TrainingSession.objects.create(club=club, team=team, start=DAY0 + timedelta(days=k), session_type='training')
+    def session(day, kind, md, dist, mins=70):
+        s = TrainingSession.objects.create(club=club, team=team, start=day, end=day + timedelta(minutes=mins), session_type=kind, md_code=md)
         for p in players:
-            PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='catapult_openfield', duration_min=70,
-                                      total_distance_m=5000, participation='full')
-    day = DAY0 + timedelta(days=5)
-    s = TrainingSession.objects.create(club=club, team=team, start=day, end=day + timedelta(minutes=80), session_type='training')
+            PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='catapult_openfield', duration_min=mins,
+                                      total_distance_m=dist, hsr_distance_m=dist // 20, participation='full')
+        return s
+    # history: four matches of 10 km and four MD-3s of 5 km
+    for k in range(4):
+        session(DAY0 + timedelta(days=7 * k), 'match', 'MD', 10000, 90)
+        session(DAY0 + timedelta(days=7 * k + 3), 'training', 'MD-3', 5000)
+    day = DAY0 + timedelta(days=31)
+    s = session(day, 'training', 'MD-3', 8000, 80)
     rondo = ActivityPeriod.objects.create(club=club, training_session=s, provider='of', external_id='a', name='Rondo 5v2',
                                           start=day, end=day + timedelta(minutes=12), role='drill')
     ssg = ActivityPeriod.objects.create(club=club, training_session=s, provider='of', external_id='b', name='SSG 8v8',
                                         start=day + timedelta(minutes=15), end=day + timedelta(minutes=35), role='drill')
     for p in players:
-        PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='catapult_openfield', duration_min=80,
-                                  total_distance_m=8000, hsr_distance_m=400, participation='full')
         PeriodLoad.objects.create(club=club, player=p, period=rondo, provider='of', duration_min=12, total_distance_m=900)
         PeriodLoad.objects.create(club=club, player=p, period=ssg, provider='of', duration_min=20, total_distance_m=2400,
                                   hsr_distance_m=200)
     _, coach = make_member(club, 'head_coach')
-    r = coach.post(u(club, 'plans/'), {'date': day.date().isoformat(), 'load': 'medium',
+    r = coach.post(u(club, 'plans/'), {'date': day.date().isoformat(), 'load': 'medium', 'md_code': 'MD-3',
                                         'text': 'рондо 5х2 10 мин, 8х8 40х30м 4х5 мин'}, format='json')
     f = r.data['fact']
-    assert f['minutes'] == 80 and f['ratio'] == 1.6 and f['load'] == 'max' and f['verdict'] == 'higher'
+    m, d = f['day']['vs_match'], f['day']['vs_md']
+    assert m['ready'] and m['pct'] == 80 and m['target'] == 70 and m['verdict'] == 'in'      # 8 km of a 10 km match, MD-3 aims at 70 ±10
+    assert d['ready'] and d['sessions'] == 4 and d['change'] == 60 and d['verdict'] == 'higher'
+    assert f['load'] == 'max' and f['verdict'] == 'higher'
     assert [b['period']['name'] for b in f['blocks']] == ['Rondo 5v2', 'SSG 8v8']
     assert f['blocks'][1]['period']['m_min'] == 120
     lib = coach.get(u(club, 'plans/library/')).data['drills']
-    game = next(d for d in lib if d['fmt'] == '8х8')
+    game = next(x for x in lib if x['fmt'] == '8х8')
     assert game['area'] == '40х30 м' and game['m_min'] == 120 and game['measured'] == 1
     season = coach.get(u(club, 'plans/season/')).data
     assert season['plans'] == 1 and season['by_load'] == {'medium': 1} and season['with_fact'] == 1
+
+
+def test_judgement_waits_for_four_of_each(club, team):
+    from football.services.day_load import compare
+    p = Player.objects.create(club=club, full_name='P', current_team=team)
+    for k in range(2):
+        s = TrainingSession.objects.create(club=club, team=team, start=DAY0 + timedelta(days=k), session_type='match' if k == 0 else 'training',
+                                           md_code='MD' if k == 0 else 'MD-3')
+        PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='of', duration_min=90 if k == 0 else 70,
+                                  total_distance_m=10000 if k == 0 else 5000, participation='full')
+    s = TrainingSession.objects.create(club=club, team=team, start=DAY0 + timedelta(days=7), session_type='training', md_code='MD-3')
+    PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='of', duration_min=70, total_distance_m=7000, participation='full')
+    j = compare(s)
+    assert not j['vs_match']['ready'] and j['vs_match']['matches'] == 1 and j['vs_match']['verdict'] is None
+    assert not j['vs_md']['ready'] and j['vs_md']['sessions'] == 1 and j['load'] is None
+
 
 
 def test_unnamed_periods_matched_on_time_and_length(club, team):

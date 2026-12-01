@@ -14,6 +14,7 @@ from statistics import mean
 from django.utils import timezone
 
 from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSession
+from football.services import day_load
 from football.services import performance as perf
 
 from . import kit
@@ -35,6 +36,11 @@ TEXTS = {
         'partial': 'часть тренировки', 'alternate': 'индивидуально',
         'gk_note': 'Вратари отдельно: их нагрузку описывают PlayerLoad и нырки, а не беговые метрики.',
         'no_drills': 'В OpenField тренировка не разбита на упражнения.',
+        'day_match': 'К матчу: {p}% дистанции', 'day_target': ' (цель {md} — {v}%: {verdict})',
+        'tv_in': 'в коридоре', 'tv_above': 'выше цели', 'tv_below': 'ниже цели',
+        'day_md': 'К обычной {md}: {c} ({verdict})', 'mv_usual': 'как обычно', 'mv_higher': 'тяжелее', 'mv_lower': 'легче',
+        'collect_match': 'Сравнение с матчем: накапливаем данные, матчей {n} из {need}',
+        'collect_md': 'Сравнение с обычной {md}: накапливаем данные, {n} из {need}',
         'keepers': 'Вратари', 'keepers_hint': 'Вратарский набор метрик: в отчёте только вратари.', 'md_none': 'без привязки к матчу', 'sheet_drills': 'Упражнения', 'min_unit': 'мин',
         'more_in_excel': 'Ещё {n} показателей набора — в Excel.',
     },
@@ -52,6 +58,11 @@ TEXTS = {
         'partial': 'part of the session', 'alternate': 'individual',
         'gk_note': 'Keepers apart: PlayerLoad and dives describe their load, not running.',
         'no_drills': 'The session is not split into drills in OpenField.',
+        'day_match': 'Against the match: {p}% of the distance', 'day_target': ' ({md} target {v}%: {verdict})',
+        'tv_in': 'in the corridor', 'tv_above': 'above target', 'tv_below': 'below target',
+        'day_md': 'Against the usual {md}: {c} ({verdict})', 'mv_usual': 'as usual', 'mv_higher': 'harder', 'mv_lower': 'easier',
+        'collect_match': 'Against the match: collecting data, {n} of {need} matches',
+        'collect_md': 'Against the usual {md}: collecting data, {n} of {need}',
         'keepers': 'Goalkeepers', 'keepers_hint': 'A keepers’ metric set: only keepers are in the report.', 'md_none': 'not tied to a match', 'sheet_drills': 'Drills', 'min_unit': 'min',
         'more_in_excel': '{n} more measures of the set are in Excel.',
     },
@@ -60,7 +71,6 @@ ROLE_TEXT = {'ru': {'warm_up': 'разминка', 'drill': 'упражнени�
                     'segment': 'часть', 'unknown': ''},
              'en': {'warm_up': 'warm-up', 'drill': 'drill', 'top_up': 'top-up', 'recovery': 'recovery', 'rehab': 'rehab',
                     'segment': 'segment', 'unknown': ''}}
-USUAL_MD_DAYS = 56          # earlier sessions on the same MD within 8 weeks make "the usual MD-3"
 
 
 def _v(pl) -> dict:
@@ -89,21 +99,18 @@ def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
     team_ref = perf.match_reference(history, None, gk)          # team match demand per 90
     ref_map = {'dist': 'dist', 'hsr': 'hsr', 'spr': 'spr', 'pl': 'pl'}
 
-    # the usual session on this MD: earlier sessions with the same code
-    usual = None
-    if session.md_code:
-        earlier = list(TrainingSession.objects.filter(team=team, md_code=session.md_code, session_type__in=('', 'training'),
-                                                      start__date__lt=day, start__date__gte=day - timedelta(USUAL_MD_DAYS)))
-        means = [m for m in (_team_mean(list(PlayerLoad.objects.filter(training_session=s)), gk) for s in earlier) if m]
-        if means:
-            usual = {k: mean(m[k] for m in means) for k in ('dist', 'hsr', 'spr', 'ad', 'pl')} | {'sessions': len(means)}
+    # judged twice: against the match and against the earlier sessions with the same MD code (each needs 4 of them)
+    judged = day_load.compare(session)
+    vs_md = judged['vs_md'] if judged else {}
+    usual = vs_md.get('usual') if vs_md.get('ready') else None
+    match_ready = bool(judged and judged['vs_match']['ready'])
     now = _team_mean(loads, gk)
     team_kpi = {}
     for k in ('dist', 'hsr', 'spr', 'ad', 'pl'):
         v = now[k] if now else None
         ref90 = (team_ref.get('acc', 0) + team_ref.get('dec', 0)) if k == 'ad' else team_ref.get(ref_map[k])
-        team_kpi[k] = {'value': v, 'of_match': round(v / ref90 * 100) if v and ref90 else None,
-                       'usual': usual[k] if usual else None}
+        team_kpi[k] = {'value': v, 'of_match': round(v / ref90 * 100) if v and ref90 and match_ready else None,
+                       'usual': usual.get(k) if usual else None}
 
     # players
     rpe = rpe_for_session(session)
@@ -148,9 +155,27 @@ def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
     end = session.end or (session.start + timedelta(minutes=max((r['min'] for r in rows + keepers), default=0)))
     return {'w': w, 'club': session.club.name, 'logo': session.club.logo, 'session': session, 'date': day,
             'md': session.md_code, 'duration': round((end - session.start).total_seconds() / 60),
-            'team_kpi': team_kpi, 'full_n': now['n'] if now else 0, 'usual_sessions': usual['sessions'] if usual else 0,
+            'team_kpi': team_kpi, 'full_n': now['n'] if now else 0, 'judged': judged,
             'rows': rows, 'keepers': keepers, 'drills': [] if gk_only else drills, 'cols': cols, 'gk_only': gk_only,
             'generated': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
+
+
+def judged_line(w, data) -> str:
+    j = data['judged']
+    if not j:
+        return ''
+    m, d = j['vs_match'], j['vs_md']
+    if m['ready']:
+        s = w('day_match', p=m['pct'])
+        if m['target']:
+            s += w('day_target', md=d['md'], v=m['target'], verdict=w('tv_' + m['verdict']))
+    else:
+        s = w('collect_match', n=m['matches'], need=m['need'])
+    s += '. '
+    if d['md']:
+        s += w('day_md', md=d['md'], c=f"{'+' if d['change'] > 0 else ''}{d['change']}%", verdict=w('mv_' + d['verdict'])) \
+            if d['ready'] else w('collect_md', md=d['md'], n=d['sessions'], need=d['need'])
+    return f'<b>{s}</b>'
 
 
 def pdf(data: dict) -> bytes:
@@ -177,6 +202,7 @@ def pdf(data: dict) -> bytes:
     if not data['gk_only']:                    # the team's running says nothing about a keepers' session
         story += [Paragraph(w('team'), st['h2']), Spacer(1, 4),
                   kit.tiles(st, width, [tile('dist', ' м'), tile('hsr', ' м'), tile('spr', ' м'), tile('ad', ''), tile('pl', '')]),
+                  Spacer(1, 4), Paragraph(judged_line(w, data), st['base']),
                   Spacer(1, 3), Paragraph(w('tiles_hint', n=data['full_n']), st['small']), Spacer(1, 10)]
 
     # players: the columns of the chosen metric set; % of his match under distance and HSR, % of his best under Vmax

@@ -241,7 +241,7 @@ def test_session_report_against_match_and_usual_md(make_member, club, season):
     data = report.build(team, s, 'ru')
     by = {r['name']: r for r in data['rows'] + data['keepers']}
     assert by['Steady Eddie']['pct']['dist'] == round(5000 / 9000 * 100)  # 5 km against his 9 km per 90 in matches
-    assert data['team_kpi']['dist']['usual'] is not None and data['usual_sessions'] == 4
+    assert data['team_kpi']['dist']['usual'] is not None and data['judged']['vs_md']['sessions'] == 4
     assert by['Gil Keeper']['gk'] and by['Gil Keeper'] in data['keepers']
     _, coach = make_member(club, 'head_coach')
     assert coach.get(u(club, f'reports/session/{s.pk}.pdf')).content[:4] == b'%PDF'

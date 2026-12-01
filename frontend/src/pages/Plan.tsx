@@ -12,7 +12,9 @@ interface Block { part: string; text: string; title: string; kind: string; fmt: 
 interface FactBlock { title: string; part: string; planned_min: number | null;
   period: { id: number; name: string; minutes: number; players: number; m_min: number | null; hsr_min: number | null; ad_min: number | null } | null }
 interface Fact { session: { id: number; name: string; md: string }; minutes: number | null; planned_minutes: number | null;
-  team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; usual_dist: number | null; ratio: number | null;
+  team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; day: { team: { dist: number; hsr: number; ad: number; pl: number };
+    vs_match: { matches: number; need: number; ready: boolean; pct: number | null; hsr_pct: number | null; match_dist: number | null; target: number | null; verdict: 'in' | 'above' | 'below' | null };
+    vs_md: { md: string; sessions: number; need: number; ready: boolean; usual: { dist: number; hsr: number } | null; change: number | null; hsr_change?: number | null; verdict: 'usual' | 'higher' | 'lower' | null } } | null;
   load: string | null; verdict: 'as_planned' | 'higher' | 'lower' | null; blocks: FactBlock[]; unplanned: { name: string; minutes: number }[] }
 interface PlanT { id: number; date: string; start_time: string | null; place: string; kind: Kind; md_code: string; stage: string; load: string;
   focus: string; tasks: string; text: string; notes: string; player_note: string; show_players: boolean; blocks: Block[];
@@ -210,12 +212,10 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
         <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_load_real')}</span>
           <b style={{ fontSize: 20, color: verdictColor }}>{fact.load ? t(`ld_${fact.load}` as never) : '—'}</b>
           <span className="small muted">{planLoad ? `${t('pl_planned')}: ${t(`ld_${planLoad}` as never)}` : t('pl_no_planned_load')}{fact.verdict ? ` · ${t(`pv_${fact.verdict}` as never)}` : ''}</span></div>
-        <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_team_dist')}</span>
-          <b style={{ fontSize: 20 }}>{fact.team ? `${num(fact.team.dist)} м` : '—'}</b>
-          <span className="small muted">{fact.ratio ? t('pl_vs_usual', { v: num(fact.ratio, 2), u: num(fact.usual_dist) }) : t('pl_no_usual')}</span></div>
-        <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">HSR · {t('pl_ad')}</span>
-          <b style={{ fontSize: 20 }}>{fact.team ? `${num(fact.team.hsr)} м` : '—'}</b><span className="small muted">{fact.team ? `${num(fact.team.ad)} ${t('pl_ad_short')}` : ''}</span></div>
+        <MatchTile fact={fact} />
+        <MdTile fact={fact} />
       </div>
+      {fact.team && <span className="small muted">{t('pl_team_line', { d: num(fact.team.dist), h: num(fact.team.hsr), a: num(fact.team.ad), n: fact.team.players })}</span>}
       {fact.blocks.length > 0 && (
         <div className="scroll"><table>
           <thead><tr><th>{t('pl_drill')}</th><th style={{ textAlign: 'right' }}>{t('pl_planned')}</th><th>{t('pl_in_openfield')}</th>
@@ -235,6 +235,39 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
         </table></div>
       )}
       {fact.unplanned.length > 0 && <span className="small muted">{t('pl_unplanned')}: {fact.unplanned.map((u) => `${u.name} (${u.minutes}′)`).join(', ')}</span>}
+    </div>
+  );
+}
+
+const VERDICT_COLOR: Record<string, string> = { in: 'var(--green)', usual: 'var(--green)', above: 'var(--amber)', higher: 'var(--amber)', below: 'var(--blue)', lower: 'var(--blue)' };
+
+function MatchTile({ fact }: { fact: Fact }) {
+  const m = fact.day?.vs_match;
+  return (
+    <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_vs_match')}</span>
+      {m?.ready ? <>
+        <b style={{ fontSize: 20, color: m.verdict ? VERDICT_COLOR[m.verdict] : undefined }}>{m.pct}%</b>
+        <span className="small muted">{m.target ? `${t('pl_target', { md: fact.day!.vs_md.md, v: m.target })} · ${t(`tv_${m.verdict}` as never)}` : t('pl_no_target')}</span>
+      </> : <>
+        <b style={{ fontSize: 20 }} className="faint">{m?.pct != null ? `~${m.pct}%` : '—'}</b>
+        <span className="small muted">{t('pl_collect_match', { n: m?.matches ?? 0, need: m?.need ?? 4 })}</span>
+      </>}
+    </div>
+  );
+}
+
+function MdTile({ fact }: { fact: Fact }) {
+  const d = fact.day?.vs_md;
+  if (!d?.md) return <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_vs_md_none')}</span><b style={{ fontSize: 20 }}>—</b></div>;
+  return (
+    <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_vs_md', { md: d.md })}</span>
+      {d.ready ? <>
+        <b style={{ fontSize: 20, color: d.verdict ? VERDICT_COLOR[d.verdict] : undefined }}>{d.change! > 0 ? '+' : ''}{d.change}%</b>
+        <span className="small muted">{t(`mv_${d.verdict}` as never)} · {t('pl_usual_dist', { v: num(d.usual?.dist), n: d.sessions })}</span>
+      </> : <>
+        <b style={{ fontSize: 20 }} className="faint">{d.change != null ? `~${d.change > 0 ? '+' : ''}${d.change}%` : '—'}</b>
+        <span className="small muted">{t('pl_collect_md', { md: d.md, n: d.sessions, need: d.need })}</span>
+      </>}
     </div>
   );
 }

@@ -118,8 +118,9 @@ def test_plan_against_fact_and_library(make_member, club, team):
     f = r.data['fact']
     m, d = f['day']['vs_match'], f['day']['vs_md']
     assert m['ready'] and m['pct'] == 80 and m['target'] == 75 and m['verdict'] == 'in'      # 8 km of a 10 km match, MD-3 aims at 75 ±10
-    assert m['measures']['hsr'] == {'pct': 80, 'target': 70, 'verdict': 'in'} and m['measures']['spr']['verdict'] is None
-    assert (m['in'], m['judged']) == (2, 2)
+    hsr = m['measures']['hsr']
+    assert (hsr['pct'], hsr['target'], hsr['verdict'], hsr['in']) == (80, 70, 'in', 6) and m['measures']['spr']['verdict'] is None
+    assert (m['in'], m['players']) == (6, 6)
     assert d['ready'] and d['sessions'] == 4 and d['change'] == 60 and d['verdict'] == 'higher'
     assert d['measures']['hsr'] == {'change': 60, 'verdict': 'higher'}
     assert f['load'] == 'max' and f['verdict'] == 'higher'
@@ -198,4 +199,49 @@ def test_md4_is_judged_on_intensity_not_only_distance(club, team):
     s = session(30, 'training', 'MD-4', 6000, 320, 60, 10, 75)          # 60% distance, 40% HSR, 30% sprint, 20% acc+dec
     m = compare(s)['vs_match']
     assert {k: v['verdict'] for k, v in m['measures'].items()} == {'dist': 'in', 'hsr': 'in', 'spr': 'in', 'ad': 'below'}
-    assert m['verdict'] == 'mostly_in' and m['off'] == ['ad'] and (m['in'], m['judged']) == (3, 4)
+    assert m['measures']['ad']['below'] == 5                     # every player short of accelerations
+
+
+def test_whole_day_per_player_rehab_apart_topup_and_no_gps(make_member, club, team):
+    """Early rehab group, main session, a top-up for three; yoga in the plan is never looked for in OpenField."""
+    from football.models import PlayerAvailability
+    from football.services.day_load import judge_day
+    cbs = [Player.objects.create(club=club, full_name=f'CB{i}', current_team=team, primary_position='CB') for i in range(4)]
+    ws = [Player.objects.create(club=club, full_name=f'W{i}', current_team=team, primary_position='W') for i in range(4)]
+    hurt = Player.objects.create(club=club, full_name='Hurt', current_team=team, primary_position='CM')
+    def load(s, p, dist, hsr, mins, spr=None, acc=30, part='full'):
+        PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='of', duration_min=mins, total_distance_m=dist,
+                                  hsr_distance_m=hsr, sprint_distance_m=hsr // 4 if spr is None else spr, accelerations=acc,
+                                  decelerations=acc, participation=part)
+    for k in range(4):                                     # matches: centre-backs 10 km / 300 m HSR, wingers 11 km / 900 m
+        m = TrainingSession.objects.create(club=club, team=team, start=DAY0 + timedelta(days=7 * k), session_type='match', md_code='MD')
+        for p in cbs:
+            load(m, p, 10000, 300, 90)
+        for p in ws:
+            load(m, p, 11000, 900, 90)
+    day = DAY0 + timedelta(days=31)
+    PlayerAvailability.objects.create(club=club, player=hurt, status='modified', reason='injury', start_date=day.date() - timedelta(3))
+    rehab = TrainingSession.objects.create(club=club, team=team, start=day - timedelta(hours=2), end=day - timedelta(hours=1, minutes=20),
+                                           session_type='training', md_code='MD-3')
+    load(rehab, hurt, 3000, 50, 40)
+    main = TrainingSession.objects.create(club=club, team=team, start=day, end=day + timedelta(minutes=80), session_type='training', md_code='MD-3')
+    for p in cbs:
+        load(main, p, 7500, 210, 80, spr=38, acc=21)       # 75% / 70% / 50% / 70% of a centre-back's match: his corridor
+    for p in ws:
+        load(main, p, 7500, 210, 80, spr=38, acc=21)       # the same metres are only 23% of a winger's HSR: below
+    top = TrainingSession.objects.create(club=club, team=team, start=day + timedelta(minutes=95), end=day + timedelta(minutes=105),
+                                         session_type='training', md_code='MD-3')
+    for p in ws[:2]:
+        load(top, p, 800, 420, 10, spr=80, acc=0)          # two wingers topped up with speed work: added to their day
+    j = judge_day(team, day.date(), 'MD-3')
+    v = j['vs_match']
+    assert [r['name'] for r in j['individual']] == ['Hurt'] and v['players'] == 8
+    by = {p['name']: dict((k, vv) for k, _pct, vv in p['off']) for p in v['off_players']}
+    assert 'CB0' not in by and by['W2']['hsr'] == 'below' and 'W0' not in by       # W0's top-up put his HSR back in the corridor
+    assert v['by_line']['def']['in'] == 4 and len(j['sessions']) == 3
+    _, coach = make_member(club, 'head_coach')
+    r = coach.post(u(club, 'plans/'), {'date': day.date().isoformat(), 'md_code': 'MD-3',
+                                        'text': 'Утро: йога 20 мин\nОсновная: игра 10х10 80 мин'}, format='json')
+    f = r.data['fact']
+    assert f['blocks'][0]['no_gps'] and f['blocks'][0]['period'] is None and f['planned_minutes'] == 80
+    assert f['session']['id'] == main.pk and f['minutes'] == 90            # main 80 + top-up 10; the rehab group is not the team's

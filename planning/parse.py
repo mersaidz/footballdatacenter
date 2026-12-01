@@ -33,7 +33,12 @@ HEADER_RE = re.compile(_HEAD + r'\s*(?:\(\s*(?P<hmin>\d+)\s*мин\w*\s*\)|(?P<h
 SECTION_RE = re.compile(_HEAD + r'\s*(?:\(\s*(?P<hmin>\d+)\s*мин\w*\s*\)\s*[:\-—.]?|(?P<hmin2>\d+)\s*мин\w*\s*[:\-—]|[:\-—]|$)\s*', re.I)
 
 KINDS = [   # first match wins, order matters
-    ('gym', r'зал\b|тренаж|станци|штанг|силов\w* (?:трен|работ)'),
+    ('gym', r'зал\b|тренаж|станци|штанг|силов\w* (?:трен|работ)|gym'),
+    ('yoga', r'йог|yoga|пилатес|pilates'),
+    ('mobility', r'мобил|mobility'),
+    ('pool', r'бассейн|плаван|аквааэроб|pool|swim'),
+    ('procedures', r'массаж|сауна|баня|крио|физиотерап|процедур|ледян|ванн'),
+    ('theory', r'теори|видео|разбор игр|разбор матч|установк|собрани|video|meeting'),
     ('set_pieces', r'стандарт|угловы|штрафн\w* удар'),
     ('shooting', r'удар\w* по ворот|^завершени|удары'),
     ('rondo', r'рондо|квадрат|rondo'),
@@ -70,6 +75,14 @@ RE_REST_ONLY = re.compile(r'^\s*(?:пауз\w*|отдых\w*)\b', re.I)
 
 # a chunk that continues the previous one rather than starting a new drill
 CONTINUES = re.compile(r'^\s*(?:\d|\*|/|не\b|без\b|по\b|в\b|с\b|со\b|на\b|до\b|через\b|после\b|каждые?\b|чсс|пульс|касан|размер)', re.I)
+
+
+# Done off the pitch or without GPS units: never looked for in OpenField, not counted in the planned pitch minutes.
+NOT_TRACKED = {'gym', 'yoga', 'mobility', 'pool', 'procedures', 'theory'}
+
+
+def not_tracked(block) -> bool:
+    return block.part == 'gym' or (block.kind or '') in NOT_TRACKED
 
 
 @dataclass
@@ -124,6 +137,7 @@ def _chunks(line: str) -> list[str]:
 
 
 def _title(text: str) -> str:
+    text = re.sub(r'(?i)^\s*(утр\w*|вечер\w*|после\w*|днём|днем|до тренировки|перед тренировкой)\s*[:\-—]\s*', '', text)
     words = re.split(r'\s+', re.sub(r'[*(].*$', '', text).strip())
     keep = []
     for k, w in enumerate(words):
@@ -258,11 +272,11 @@ def _share_part_minutes(blocks: list[Block], part_minutes: dict) -> None:
 def _guess_parts(blocks: list[Block]) -> None:
     """No headers: easy work before the first real drill is the warm-up, easy work after the last one is the final part."""
     easy = {'running', 'stretching', 'activation', 'warm_up', 'rondo', 'technique', 'cooldown'}
-    hard = [i for i, b in enumerate(blocks) if b.kind not in easy and b.part != 'gym']
+    hard = [i for i, b in enumerate(blocks) if b.kind not in easy and not not_tracked(b)]
     if not hard:
         return
     for i, b in enumerate(blocks):
-        if b.fixed or b.part == 'gym':
+        if b.fixed or not_tracked(b):
             continue
         if i < hard[0] and b.kind in easy:
             b.part = 'warm_up'
@@ -271,5 +285,5 @@ def _guess_parts(blocks: list[Block]) -> None:
 
 
 def total_minutes(blocks: list[Block]) -> float | None:
-    mins = [b.minutes for b in blocks if b.minutes and b.part != 'gym']
+    mins = [b.minutes for b in blocks if b.minutes and not not_tracked(b)]
     return sum(mins) if mins else None

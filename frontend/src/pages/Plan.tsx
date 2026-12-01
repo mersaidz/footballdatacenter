@@ -9,16 +9,20 @@ import { Icon, ICONS, Seg, State } from '../components/ui';
 type Kind = 'training' | 'recovery' | 'match' | 'rest' | 'other';
 interface Block { part: string; text: string; title: string; kind: string; fmt: string; area: string; series: number | null;
   rep_min: number | null; rest_min: number | null; minutes: number | null; hr_max: number | null }
-interface FactBlock { title: string; part: string; planned_min: number | null;
+interface FactBlock { title: string; part: string; planned_min: number | null; no_gps?: boolean;
   period: { id: number; name: string; minutes: number; players: number; m_min: number | null; hsr_min: number | null; ad_min: number | null } | null }
 interface Fact { session: { id: number; name: string; md: string }; minutes: number | null; planned_minutes: number | null;
   team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; day: { team: { dist: number; hsr: number; ad: number; pl: number };
-    vs_match: { matches: number; need: number; ready: boolean; pct: number | null; target: number | null; in: number; judged: number;
-      verdict: 'in' | 'mostly_in' | 'above' | 'below' | 'mixed' | null; off: string[];
-      measures: Record<string, { pct: number | null; target: number | null; verdict: 'in' | 'above' | 'below' | null }> };
+    vs_match: { matches: number; need: number; ready: boolean; pct: number | null; target: number | null; in: number; players: number; md: string;
+      verdict: 'in' | 'mostly_in' | 'off' | null; own_refs: number;
+      off_players: { name: string; n: number | null; line: string; off: [string, number | null, 'above' | 'below'][] }[];
+      by_line: Record<string, { players: number; in: number; pct: Record<string, number | null> }>;
+      measures: Record<string, { pct: number | null; target: number | null; verdict: 'in' | 'above' | 'below' | null; in: number; above: number; below: number }> };
     vs_md: { md: string; sessions: number; need: number; ready: boolean; usual: Record<string, number> | null; change: number | null;
       verdict: 'usual' | 'higher' | 'lower' | 'mixed' | null; in?: number; judged?: number;
-      measures: Record<string, { change: number | null; verdict: 'usual' | 'higher' | 'lower' | null }> } } | null;
+      measures: Record<string, { change: number | null; verdict: 'usual' | 'higher' | 'lower' | null }> };
+    individual: { name: string; why: string }[]; keepers: { name: string }[]; played: { name: string; match_min: number }[] } | null;
+  sessions?: { id: number; name: string; players: number; type: string; start: string }[];
   load: string | null; verdict: 'as_planned' | 'higher' | 'lower' | null; blocks: FactBlock[]; unplanned: { name: string; minutes: number }[] }
 interface PlanT { id: number; date: string; start_time: string | null; place: string; kind: Kind; md_code: string; stage: string; load: string;
   focus: string; tasks: string; text: string; notes: string; player_note: string; show_players: boolean; blocks: Block[];
@@ -220,7 +224,7 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
         <MdTile fact={fact} />
       </div>
       <Measures fact={fact} />
-      {fact.team && <span className="small muted">{t('pl_team_line_short', { n: fact.team.players })}</span>}
+      <Players fact={fact} />
       {fact.blocks.length > 0 && (
         <div className="scroll"><table>
           <thead><tr><th>{t('pl_drill')}</th><th style={{ textAlign: 'right' }}>{t('pl_planned')}</th><th>{t('pl_in_openfield')}</th>
@@ -230,7 +234,7 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
             <tr key={i}>
               <td style={{ whiteSpace: 'normal' }}>{b.title}</td>
               <td style={{ textAlign: 'right' }}>{b.planned_min ? `${num(b.planned_min)}′` : '—'}</td>
-              <td className={b.period ? '' : 'faint'}>{b.period ? b.period.name : t('pl_not_found')}</td>
+              <td className={b.period ? '' : 'faint'}>{b.period ? b.period.name : b.no_gps ? t('pl_no_gps') : t('pl_not_found')}</td>
               <td style={{ textAlign: 'right' }}>{b.period ? `${b.period.minutes}′` : ''}</td>
               <td style={{ textAlign: 'right' }}>{b.period?.players ?? ''}</td>
               <td style={{ textAlign: 'right' }}>{b.period ? num(b.period.m_min) : ''}</td>
@@ -245,7 +249,7 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
 }
 
 const VERDICT_COLOR: Record<string, string> = { in: 'var(--green)', mostly_in: 'var(--green)', usual: 'var(--green)', above: 'var(--amber)',
-  higher: 'var(--amber)', below: 'var(--blue)', lower: 'var(--blue)', mixed: 'var(--amber)' };
+  higher: 'var(--amber)', below: 'var(--blue)', lower: 'var(--blue)', mixed: 'var(--amber)', off: 'var(--amber)' };
 const MEASURES = ['dist', 'hsr', 'spr', 'ad'] as const;
 const signed = (v: number | null | undefined) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}%`);
 
@@ -253,9 +257,9 @@ function MatchTile({ fact }: { fact: Fact }) {
   const m = fact.day?.vs_match;
   return (
     <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_vs_match')}</span>
-      {m?.ready && m.judged ? <>
-        <b style={{ fontSize: 20, color: m.verdict ? VERDICT_COLOR[m.verdict] : undefined }}>{t('pl_in_of', { n: m.in, of: m.judged })}</b>
-        <span className="small muted">{m.off.length ? `${t('pl_off')}: ${m.off.map((k) => t(`mm_${k}` as never)).join(', ')}` : t('pl_all_in')}</span>
+      {m?.ready && m.players ? <>
+        <b style={{ fontSize: 20, color: m.verdict ? VERDICT_COLOR[m.verdict] : undefined }}>{t('pl_players_in', { n: m.in, of: m.players })}</b>
+        <span className="small muted">{m.off_players.length ? t('pl_players_off', { n: m.off_players.length }) : t('pl_all_in')}</span>
       </> : m?.ready ? <><b style={{ fontSize: 20 }}>—</b><span className="small muted">{t('pl_no_target')}</span></> : <>
         <b style={{ fontSize: 20 }} className="faint">—</b>
         <span className="small muted">{t('pl_collect_match', { n: m?.matches ?? 0, need: m?.need ?? 4 })}</span>
@@ -287,8 +291,9 @@ function Measures({ fact }: { fact: Fact }) {
   const team = fact.day.team as Record<string, number>;
   return (
     <div className="scroll"><table>
-      <thead><tr><th>{t('pl_measure')}</th><th style={{ textAlign: 'right' }}>{t('pl_avg_player')}</th>
-        <th style={{ textAlign: 'right' }}>{t('pl_of_match')}</th><th style={{ textAlign: 'right' }}>{t('pl_target_col', { md: d?.md || '' })}</th><th>{t('pl_result')}</th>
+      <thead><tr><th>{t('pl_measure')}</th><th style={{ textAlign: 'right' }}>{t('pl_typical')}</th>
+        <th style={{ textAlign: 'right' }}>{t('pl_of_own_match')}</th><th style={{ textAlign: 'right' }}>{t('pl_target_col', { md: m.md || d?.md || '' })}</th><th>{t('pl_result')}</th>
+        <th style={{ textAlign: 'right' }}>{t('pl_players_corridor')}</th>
         <th style={{ textAlign: 'right' }}>{t('pl_vs_md', { md: d?.md || '' })}</th></tr></thead>
       <tbody>{MEASURES.map((k) => {
         const x = m.measures[k], y = d?.measures?.[k];
@@ -299,12 +304,43 @@ function Measures({ fact }: { fact: Fact }) {
             <td style={{ textAlign: 'right' }} className={m.ready ? '' : 'faint'}>{x?.pct != null ? `${m.ready ? '' : '~'}${x.pct}%` : '—'}</td>
             <td style={{ textAlign: 'right' }}>{x?.target ? `${x.target}% ±10` : '—'}</td>
             <td style={{ color: x?.verdict ? VERDICT_COLOR[x.verdict] : undefined }}>{x?.verdict ? t(`tv_${x.verdict}` as never) : m.ready ? '—' : t('pl_collecting')}</td>
+            <td style={{ textAlign: 'right' }} className="small">{m.ready && x?.target ? <>{x.in}/{m.players}{x.below ? <span style={{ color: 'var(--blue)' }}> · {x.below}↓</span> : null}{x.above ? <span style={{ color: 'var(--amber)' }}> · {x.above}↑</span> : null}</> : '—'}</td>
             <td style={{ textAlign: 'right', color: y?.verdict ? VERDICT_COLOR[y.verdict] : undefined }} className={d?.ready ? '' : 'faint'}>
               {y?.change != null ? `${d?.ready ? '' : '~'}${signed(y.change)}` : '—'}</td>
           </tr>
         );
       })}</tbody>
     </table></div>
+  );
+}
+
+/** Who is off and why; lines; who was not judged (individual work, keepers, those who played the match). */
+function Players({ fact }: { fact: Fact }) {
+  const day = fact.day;
+  if (!day) return null;
+  const m = day.vs_match;
+  const arrow = { above: '↑', below: '↓' } as const;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {m.ready && Object.keys(m.by_line).length > 0 && (
+        <div className="row" style={{ gap: 8 }}><span className="small muted">{t('pl_by_line')}:</span>
+          {Object.entries(m.by_line).map(([ln, x]) => (
+            <span key={ln} className="badge" style={{ background: 'rgba(var(--fg-rgb),0.07)' }}>{t(`ln_${ln}` as never)} · {t('pl_in_of_short', { n: x.in, of: x.players })}
+              <span className="faint"> · HSR {x.pct.hsr ?? '—'}%</span></span>))}
+        </div>)}
+      {m.ready && m.off_players.length > 0 && (
+        <div className="small" style={{ lineHeight: 1.6 }}><span className="muted">{t('pl_off_list')}: </span>
+          {m.off_players.map((p, i) => (
+            <span key={i}>{i ? '; ' : ''}<b style={{ fontWeight: 500 }}>{p.name}</b> {p.off.map(([k, pct, v]) => (
+              <span key={k} style={{ color: VERDICT_COLOR[v] }}>{t(`ms_${k}` as never)} {pct}%{arrow[v]} </span>))}</span>))}
+        </div>)}
+      {day.individual.length > 0 && <span className="small muted">{t('pl_individual')}: {day.individual.map((r) => r.name).join(', ')}</span>}
+      {day.played.length > 0 && <span className="small muted">{t('pl_played')}: {day.played.map((r) => `${r.name} ${r.match_min}′`).join(', ')}</span>}
+      {day.keepers.length > 0 && <span className="small muted">{t('pl_keepers_apart')}: {day.keepers.map((r) => r.name).join(', ')}</span>}
+      {m.ready && m.own_refs < m.players && <span className="small faint">{t('pl_refs_note', { n: m.players - m.own_refs })}</span>}
+      {fact.sessions && fact.sessions.length > 1 && <span className="small faint">{t('pl_day_records')}: {fact.sessions.map((s) =>
+        `${new Date(s.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ${s.name} (${s.players})`).join(' · ')}</span>}
+    </div>
   );
 }
 

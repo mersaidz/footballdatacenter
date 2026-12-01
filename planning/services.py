@@ -10,7 +10,7 @@ from statistics import mean
 from django.db import transaction
 from django.utils.translation import get_language
 
-from football.models import ActivityPeriod, PeriodLoad, PlayerLoad
+from football.models import ActivityPeriod, PeriodLoad, PlayerLoad, TrainingSession
 from football.services import day_load
 from football.services import performance as perf
 
@@ -40,7 +40,7 @@ def block_dict(b) -> dict:
 
 
 def planned_minutes(blocks) -> float | None:
-    mins = [float(b.minutes) for b in blocks if b.minutes and b.part != 'gym']
+    mins = [float(b.minutes) for b in blocks if b.minutes and not P.not_tracked(b)]
     return round(sum(mins)) if mins else None
 
 
@@ -148,7 +148,7 @@ def match_blocks(blocks, periods) -> dict[int, list[ActivityPeriod]]:
     t0 = periods[0].start
     offsets, clock = {}, 0.0
     for i, b in enumerate(blocks):
-        if b.part == 'gym' or BETWEEN.match(b.text or ''):
+        if P.not_tracked(b) or BETWEEN.match(b.text or ''):
             continue
         offsets[i] = clock
         clock += float(b.minutes or 0) + float(b.rest_min or 0) * max((b.series or 1) - 1, 0)
@@ -270,22 +270,30 @@ def _pieces_summary(ps, periods, by_period) -> dict:
 
 
 def fact(plan: TrainingPlan, blocks=None) -> dict | None:
-    """What OpenField recorded for this plan: the session, its real load against the plan, drill by drill."""
-    sessions = list(plan.sessions())
+    """
+    What OpenField recorded for this plan's day: every session of the day (an early rehab group, the main session,
+    a top-up), the day judged player by player, and the plan drill by drill.
+    """
+    sessions = list(TrainingSession.objects.filter(team=plan.team, start__date=plan.date).order_by('start'))
     if not sessions:
         return None
     gk = perf.goalkeepers(plan.team)
-    loads = list(PlayerLoad.objects.filter(training_session__in=sessions))
-    session = max(sessions, key=lambda s: sum(1 for x in loads if x.training_session_id == s.pk))
-    mine = [x for x in loads if x.training_session_id == session.pk]
-    avg = _team_avg(mine, gk)
-    minutes = round((session.end - session.start).total_seconds() / 60) if session.end else (round(avg['min']) if avg else None)
-    day = day_load.compare(session) if plan.kind != plan.Kind.MATCH else None
-    real = day['load'] if day else None
+    day = day_load.judge_day(plan.team, plan.date, plan.md_code)
+    real = day['load'] if day and plan.kind != plan.Kind.MATCH else None
     verdict = day_load.load_verdict(plan.load, real)
+    apart = {r['player_id'] for r in (day or {}).get('individual', [])} | gk
+    team_sessions = []
+    for sess in sessions:
+        ids = set(PlayerLoad.objects.filter(training_session=sess).values_list('player_id', flat=True))
+        if ids and not ids <= apart:                         # a session of injured players alone is not the team's plan
+            team_sessions.append(sess)
+    session = max(team_sessions or sessions, key=lambda x: PlayerLoad.objects.filter(training_session=x).count())
+    minutes = sum(round((x.end - x.start).total_seconds() / 60) for x in team_sessions if x.end and x.session_type != 'match') or None
+    v = day['vs_match'] if day else None
+    avg = {**(day['team'] or {}), 'players': v['players']} if day and day.get('team') else None
 
     blocks = list(blocks if blocks is not None else plan.blocks.all())
-    periods = drill_periods(session)
+    periods = sorted((p for x in team_sessions for p in drill_periods(x)), key=lambda p: p.start)
     by_period = defaultdict(list)
     for x in PeriodLoad.objects.filter(period__in=periods):
         if x.player_id not in gk:
@@ -294,7 +302,8 @@ def fact(plan: TrainingPlan, blocks=None) -> dict | None:
     rows = []
     for i, b in enumerate(blocks):
         ps = pairs.get(i)
-        row = {'title': b.title or b.text[:40], 'part': b.part, 'planned_min': float(b.minutes) if b.minutes else None, 'period': None}
+        row = {'title': b.title or b.text[:40], 'part': b.part, 'planned_min': float(b.minutes) if b.minutes else None, 'period': None,
+               'no_gps': P.not_tracked(b)}
         if ps:
             row['period'] = _pieces_summary(ps, periods, by_period)
         rows.append(row)
@@ -302,7 +311,7 @@ def fact(plan: TrainingPlan, blocks=None) -> dict | None:
     extra = [{'name': p.name or _piece(periods.index(p) + 1), 'minutes': round((p.end - p.start).total_seconds() / 60)} for p in periods if p.pk not in used]
     return {'session': {'id': session.pk, 'name': session.name, 'md': session.md_code},
             'minutes': minutes, 'planned_minutes': planned_minutes(blocks),
-            'team': {k: round(v) for k, v in avg.items()} if avg else None,
+            'team': avg, 'sessions': (day or {}).get('sessions', []),
             'day': day, 'load': real, 'verdict': verdict,
             'blocks': rows, 'unplanned': extra}
 
@@ -336,7 +345,7 @@ def library(team, start: date | None = None) -> list[dict]:
         plans = plans.filter(date__gte=start)
     groups = defaultdict(lambda: {'count': 0, 'planned': [], 'm_min': [], 'hsr_min': [], 'ad_min': [], 'titles': defaultdict(int), 'last': None})
     for plan in plans:
-        blocks = [b for b in plan.blocks.all() if b.part != 'gym']
+        blocks = [b for b in plan.blocks.all() if not P.not_tracked(b)]
         f = fact(plan, blocks) if blocks else None
         for i, b in enumerate(blocks):
             key = (b.kind or 'other', b.fmt, b.area)

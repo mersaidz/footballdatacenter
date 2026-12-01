@@ -36,7 +36,8 @@ TEXTS = {
         'partial': 'часть тренировки', 'alternate': 'индивидуально',
         'gk_note': 'Вратари отдельно: их нагрузку описывают PlayerLoad и нырки, а не беговые метрики.',
         'no_drills': 'В OpenField тренировка не разбита на упражнения.',
-        'day_match2': 'К матчу {md}: {items}', 'of_target': 'цель {v}%', 'in_corridor': 'в коридоре по {n} из {of}',
+        'day_match2': 'К матчу {md}, типичный игрок: {items}', 'of_target': 'цель {v}%', 'in_corridor': 'в коридоре {n} из {of} игроков',
+        'off_players': 'Выбились: {who}', 'individual_list': 'Индивидуально, без оценки: {who}',
         'day_md2': 'К обычной {md}: {items} — {verdict}', 'mv_mixed': 'по-разному',
         'mm_dist': 'дистанция', 'mm_hsr': 'HSR', 'mm_spr': 'спринт', 'mm_ad': 'уск.+торм.',
         'tv_in': 'в коридоре', 'tv_above': 'выше цели', 'tv_below': 'ниже цели',
@@ -60,7 +61,8 @@ TEXTS = {
         'partial': 'part of the session', 'alternate': 'individual',
         'gk_note': 'Keepers apart: PlayerLoad and dives describe their load, not running.',
         'no_drills': 'The session is not split into drills in OpenField.',
-        'day_match2': 'Against the match {md}: {items}', 'of_target': 'target {v}%', 'in_corridor': 'in the corridor on {n} of {of}',
+        'day_match2': 'Against the match {md}, typical player: {items}', 'of_target': 'target {v}%', 'in_corridor': '{n} of {of} players in the corridor',
+        'off_players': 'Off: {who}', 'individual_list': 'Individual, not judged: {who}',
         'day_md2': 'Against the usual {md}: {items} — {verdict}', 'mv_mixed': 'mixed',
         'mm_dist': 'distance', 'mm_hsr': 'HSR', 'mm_spr': 'sprint', 'mm_ad': 'acc+dec',
         'tv_in': 'in the corridor', 'tv_above': 'above target', 'tv_below': 'below target',
@@ -178,9 +180,13 @@ def judged_line(w, data) -> str:
                 continue
             txt = f"{names[k]} {x['pct']}%" + (f" ({w('of_target', v=x['target'])})" if x['target'] else '')
             parts.append(f'<b>{txt}</b>' if x['verdict'] in ('above', 'below') else txt)
-        line = w('day_match2', md=d['md'] or '', items=', '.join(parts))
-        if m['judged']:
-            line += ' — ' + w('in_corridor', n=m['in'], of=m['judged'])
+        line = w('day_match2', md=m.get('md') or d['md'] or '', items=', '.join(parts))
+        if m['players']:
+            line += ' — ' + w('in_corridor', n=m['in'], of=m['players'])
+        if m['off_players']:
+            arrow = {'above': '↑', 'below': '↓'}
+            who = [f"{p['name']} ({', '.join(names[k] + arrow[v] for k, _pct, v in p['off'])})" for p in m['off_players'][:6]]
+            line += '<br/>' + w('off_players', who='; '.join(who) + (' …' if len(m['off_players']) > 6 else ''))
     else:
         line = w('collect_match', n=m['matches'], need=m['need'])
     line += '<br/>'
@@ -190,6 +196,8 @@ def judged_line(w, data) -> str:
             line += w('day_md2', md=d['md'], items=items, verdict=w('mv_' + d['verdict']))
         else:
             line += w('collect_md', md=d['md'], n=d['sessions'], need=d['need'])
+    if j.get('individual'):
+        line += '<br/>' + w('individual_list', who=', '.join(r['name'] for r in j['individual']))
     return line
 
 

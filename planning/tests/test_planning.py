@@ -122,3 +122,15 @@ def test_plan_against_fact_and_library(make_member, club, team):
     assert game['area'] == '40х30 м' and game['m_min'] == 120 and game['measured'] == 1
     season = coach.get(u(club, 'plans/season/')).data
     assert season['plans'] == 1 and season['by_load'] == {'medium': 1} and season['with_fact'] == 1
+
+
+def test_unnamed_periods_matched_on_time_and_length(club, team):
+    from datetime import datetime, timedelta, timezone as tz
+    from planning.services import match_blocks
+    from types import SimpleNamespace as N
+    t0 = datetime(2026, 8, 5, 10, tzinfo=tz.utc)
+    cut = [('', 0, 15), ('Period 2', 15, 12), ('3', 30, 20), ('', 52, 10)]      # a club that only splits the session
+    periods = [N(name=n, start=t0 + timedelta(minutes=a), end=t0 + timedelta(minutes=a + d)) for n, a, d in cut]
+    blocks = P.parse('Разминка 15 мин: бег, рондо 15 мин\nОсновная: 6х6 3х4 мин пауза 1 мин, 8х8 20 мин\nЗаключительная: удары 10 мин')
+    got = {blocks[i].title: periods.index(p) for i, p in match_blocks(blocks, periods).items()}
+    assert got == {'Рондо': 0, 'Игра 6х6': 1, 'Игра 8х8': 2, 'Удары': 3}

@@ -99,8 +99,32 @@ def _similar(block, period) -> float:
     return min(score, 1.0)
 
 
+GENERIC_NAME = re.compile(r'(?i)^\s*(?:period|drill|activity|split|part|session|block|период|упражнение|часть)?\s*[#№]?\s*\d*\s*$')
+
+
+def _named(period) -> bool:
+    """Clubs that only cut the session into pieces leave names empty or "Period 3": then the name says nothing."""
+    return bool(period.name) and not GENERIC_NAME.match(period.name)
+
+
 def match_blocks(blocks, periods) -> dict[int, ActivityPeriod]:
-    """Plan blocks to recorded drills, in order: name (rondo ~ Rondo 5v2, 8х8 ~ SSG 8v8) and length decide."""
+    """
+    Plan blocks to recorded pieces of the session, keeping the order. What decides:
+      - the name, when the club names its drills in OpenField (rondo ~ "Rondo 5v2", 8х8 ~ "SSG 8v8");
+      - when it fits the plan: the block's start (minutes planned before it, pauses included) against the piece's start;
+      - the length.
+    Unnamed pieces are matched on time and length alone, so a club that only splits the session still gets drill by drill.
+    """
+    if not periods:
+        return {}
+    t0 = periods[0].start
+    offsets, clock = {}, 0.0
+    for i, b in enumerate(blocks):
+        if b.part == 'gym':
+            continue
+        offsets[i] = clock
+        clock += float(b.minutes or 0) + float(b.rest_min or 0)
+    timed = clock > 0
     out, start = {}, 0
     for i, b in enumerate(blocks):
         if b.part == 'gym':
@@ -110,7 +134,13 @@ def match_blocks(blocks, periods) -> dict[int, ActivityPeriod]:
             p = periods[j]
             mins = (p.end - p.start).total_seconds() / 60
             dur = 1 - min(1, abs(float(b.minutes) - mins) / max(float(b.minutes), mins, 1)) if b.minutes else 0.3
-            score = 0.6 * _similar(b, p) + 0.4 * dur - 0.08 * (j - start)
+            at = (p.start - t0).total_seconds() / 60
+            align = 1 - min(1, abs(offsets[i] - at) / 15) if timed and b.minutes else 0.3
+            if _named(p):
+                score = 0.5 * _similar(b, p) + 0.3 * dur + 0.2 * align
+            else:
+                score = 0.55 * dur + 0.45 * align
+            score -= 0.08 * (j - start)
             if score > best_score:
                 best, best_j, best_score = p, j, score
         if best is not None and best_score >= 0.35:

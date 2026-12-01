@@ -36,7 +36,9 @@ TEXTS = {
         'partial': 'часть тренировки', 'alternate': 'индивидуально',
         'gk_note': 'Вратари отдельно: их нагрузку описывают PlayerLoad и нырки, а не беговые метрики.',
         'no_drills': 'В OpenField тренировка не разбита на упражнения.',
-        'day_match': 'К матчу: {p}% дистанции', 'day_target': ' (цель {md} — {v}%: {verdict})',
+        'day_match2': 'К матчу {md}: {items}', 'of_target': 'цель {v}%', 'in_corridor': 'в коридоре по {n} из {of}',
+        'day_md2': 'К обычной {md}: {items} — {verdict}', 'mv_mixed': 'по-разному',
+        'mm_dist': 'дистанция', 'mm_hsr': 'HSR', 'mm_spr': 'спринт', 'mm_ad': 'уск.+торм.',
         'tv_in': 'в коридоре', 'tv_above': 'выше цели', 'tv_below': 'ниже цели',
         'day_md': 'К обычной {md}: {c} ({verdict})', 'mv_usual': 'как обычно', 'mv_higher': 'тяжелее', 'mv_lower': 'легче',
         'collect_match': 'Сравнение с матчем: накапливаем данные, матчей {n} из {need}',
@@ -58,7 +60,9 @@ TEXTS = {
         'partial': 'part of the session', 'alternate': 'individual',
         'gk_note': 'Keepers apart: PlayerLoad and dives describe their load, not running.',
         'no_drills': 'The session is not split into drills in OpenField.',
-        'day_match': 'Against the match: {p}% of the distance', 'day_target': ' ({md} target {v}%: {verdict})',
+        'day_match2': 'Against the match {md}: {items}', 'of_target': 'target {v}%', 'in_corridor': 'in the corridor on {n} of {of}',
+        'day_md2': 'Against the usual {md}: {items} — {verdict}', 'mv_mixed': 'mixed',
+        'mm_dist': 'distance', 'mm_hsr': 'HSR', 'mm_spr': 'sprint', 'mm_ad': 'acc+dec',
         'tv_in': 'in the corridor', 'tv_above': 'above target', 'tv_below': 'below target',
         'day_md': 'Against the usual {md}: {c} ({verdict})', 'mv_usual': 'as usual', 'mv_higher': 'harder', 'mv_lower': 'easier',
         'collect_match': 'Against the match: collecting data, {n} of {need} matches',
@@ -161,21 +165,32 @@ def build(team, session: TrainingSession, lang: str, metrics=None) -> dict:
 
 
 def judged_line(w, data) -> str:
+    """Two lines in words: the day against the match (four measures and the corridor) and against the same day before."""
     j = data['judged']
     if not j:
         return ''
     m, d = j['vs_match'], j['vs_md']
+    names = {k: w('mm_' + k) for k in ('dist', 'hsr', 'spr', 'ad')}
     if m['ready']:
-        s = w('day_match', p=m['pct'])
-        if m['target']:
-            s += w('day_target', md=d['md'], v=m['target'], verdict=w('tv_' + m['verdict']))
+        parts = []
+        for k, x in m['measures'].items():
+            if x['pct'] is None:
+                continue
+            txt = f"{names[k]} {x['pct']}%" + (f" ({w('of_target', v=x['target'])})" if x['target'] else '')
+            parts.append(f'<b>{txt}</b>' if x['verdict'] in ('above', 'below') else txt)
+        line = w('day_match2', md=d['md'] or '', items=', '.join(parts))
+        if m['judged']:
+            line += ' — ' + w('in_corridor', n=m['in'], of=m['judged'])
     else:
-        s = w('collect_match', n=m['matches'], need=m['need'])
-    s += '. '
+        line = w('collect_match', n=m['matches'], need=m['need'])
+    line += '<br/>'
     if d['md']:
-        s += w('day_md', md=d['md'], c=f"{'+' if d['change'] > 0 else ''}{d['change']}%", verdict=w('mv_' + d['verdict'])) \
-            if d['ready'] else w('collect_md', md=d['md'], n=d['sessions'], need=d['need'])
-    return f'<b>{s}</b>'
+        if d['ready']:
+            items = ', '.join(f"{names[k]} {'+' if x['change'] > 0 else ''}{x['change']}%" for k, x in d['measures'].items() if x['change'] is not None)
+            line += w('day_md2', md=d['md'], items=items, verdict=w('mv_' + d['verdict']))
+        else:
+            line += w('collect_md', md=d['md'], n=d['sessions'], need=d['need'])
+    return line
 
 
 def pdf(data: dict) -> bytes:

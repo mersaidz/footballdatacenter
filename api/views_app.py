@@ -339,14 +339,22 @@ class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
                 key = day_load.md_key(k)
                 if not re.fullmatch(r'MD([+-]\d)?', key):
                     raise ValidationError({'md_targets': _('Day codes look like MD-3 or MD+1.')})
-                try:
-                    v = int(v)
-                except (TypeError, ValueError):
-                    raise ValidationError({'md_targets': _('Enter a number.')})
-                if not 10 <= v <= 120:
-                    raise ValidationError({'md_targets': _('Outside the allowed range.')})
-                if day_load.DEFAULT_MD_TARGETS.get(key) != v:
-                    targets[key] = v
+                if not isinstance(v, dict):
+                    v = {'dist': v}
+                row = {}
+                for m, x in v.items():
+                    if m not in day_load.MEASURES or x in (None, ''):
+                        continue
+                    try:
+                        x = int(x)
+                    except (TypeError, ValueError):
+                        raise ValidationError({'md_targets': _('Enter a number.')})
+                    if not 5 <= x <= 150:
+                        raise ValidationError({'md_targets': _('Outside the allowed range.')})
+                    if day_load.DEFAULT_MD_TARGETS.get(key, {}).get(m) != x:
+                        row[m] = x
+                if row:
+                    targets[key] = row
         self.club.load_settings = {**cleaned, **({'md_targets': targets} if targets else {})}
         self.club.save(update_fields=['load_settings'])
         return Response(self._payload())

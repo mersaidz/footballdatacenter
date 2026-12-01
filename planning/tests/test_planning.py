@@ -117,8 +117,11 @@ def test_plan_against_fact_and_library(make_member, club, team):
                                         'text': 'рондо 5х2 10 мин, 8х8 40х30м 4х5 мин'}, format='json')
     f = r.data['fact']
     m, d = f['day']['vs_match'], f['day']['vs_md']
-    assert m['ready'] and m['pct'] == 80 and m['target'] == 70 and m['verdict'] == 'in'      # 8 km of a 10 km match, MD-3 aims at 70 ±10
+    assert m['ready'] and m['pct'] == 80 and m['target'] == 75 and m['verdict'] == 'in'      # 8 km of a 10 km match, MD-3 aims at 75 ±10
+    assert m['measures']['hsr'] == {'pct': 80, 'target': 70, 'verdict': 'in'} and m['measures']['spr']['verdict'] is None
+    assert (m['in'], m['judged']) == (2, 2)
     assert d['ready'] and d['sessions'] == 4 and d['change'] == 60 and d['verdict'] == 'higher'
+    assert d['measures']['hsr'] == {'change': 60, 'verdict': 'higher'}
     assert f['load'] == 'max' and f['verdict'] == 'higher'
     assert [b['period']['name'] for b in f['blocks']] == ['Rondo 5v2', 'SSG 8v8']
     assert f['blocks'][1]['period']['m_min'] == 120
@@ -177,3 +180,22 @@ def test_md4_groups_apart_drill_cut_in_two_and_runs_between_series(named):
     assert (blocks[6].part, blocks[6].series, blocks[6].minutes) == ('main', 2, 4.0)       # the runs between the 3 series
     got = {i: [periods.index(p) for p in ps] for i, ps in match_blocks(blocks, periods).items()}
     assert got == {0: [0], 1: [1], 2: [2], 3: [3, 4], 4: [5, 6], 5: [7, 9, 11], 6: [8, 10]}
+
+
+def test_md4_is_judged_on_intensity_not_only_distance(club, team):
+    """A strength day: distance in its corridor, but no accelerations — the day is not as planned."""
+    from football.services.day_load import compare
+    players = [Player.objects.create(club=club, full_name=f'P{i}', current_team=team) for i in range(5)]
+    def session(day, kind, md, dist, hsr, spr, acc, mins):
+        s = TrainingSession.objects.create(club=club, team=team, start=DAY0 + timedelta(days=day), session_type=kind, md_code=md)
+        for p in players:
+            PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='of', duration_min=mins, total_distance_m=dist,
+                                      hsr_distance_m=hsr, sprint_distance_m=spr, accelerations=acc, decelerations=acc,
+                                      participation='full')
+        return s
+    for k in range(4):
+        session(7 * k, 'match', 'MD', 10000, 800, 200, 50, 90)
+    s = session(30, 'training', 'MD-4', 6000, 320, 60, 10, 75)          # 60% distance, 40% HSR, 30% sprint, 20% acc+dec
+    m = compare(s)['vs_match']
+    assert {k: v['verdict'] for k, v in m['measures'].items()} == {'dist': 'in', 'hsr': 'in', 'spr': 'in', 'ad': 'below'}
+    assert m['verdict'] == 'mostly_in' and m['off'] == ['ad'] and (m['in'], m['judged']) == (3, 4)

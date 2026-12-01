@@ -13,8 +13,12 @@ interface FactBlock { title: string; part: string; planned_min: number | null;
   period: { id: number; name: string; minutes: number; players: number; m_min: number | null; hsr_min: number | null; ad_min: number | null } | null }
 interface Fact { session: { id: number; name: string; md: string }; minutes: number | null; planned_minutes: number | null;
   team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; day: { team: { dist: number; hsr: number; ad: number; pl: number };
-    vs_match: { matches: number; need: number; ready: boolean; pct: number | null; hsr_pct: number | null; match_dist: number | null; target: number | null; verdict: 'in' | 'above' | 'below' | null };
-    vs_md: { md: string; sessions: number; need: number; ready: boolean; usual: { dist: number; hsr: number } | null; change: number | null; hsr_change?: number | null; verdict: 'usual' | 'higher' | 'lower' | null } } | null;
+    vs_match: { matches: number; need: number; ready: boolean; pct: number | null; target: number | null; in: number; judged: number;
+      verdict: 'in' | 'mostly_in' | 'above' | 'below' | 'mixed' | null; off: string[];
+      measures: Record<string, { pct: number | null; target: number | null; verdict: 'in' | 'above' | 'below' | null }> };
+    vs_md: { md: string; sessions: number; need: number; ready: boolean; usual: Record<string, number> | null; change: number | null;
+      verdict: 'usual' | 'higher' | 'lower' | 'mixed' | null; in?: number; judged?: number;
+      measures: Record<string, { change: number | null; verdict: 'usual' | 'higher' | 'lower' | null }> } } | null;
   load: string | null; verdict: 'as_planned' | 'higher' | 'lower' | null; blocks: FactBlock[]; unplanned: { name: string; minutes: number }[] }
 interface PlanT { id: number; date: string; start_time: string | null; place: string; kind: Kind; md_code: string; stage: string; load: string;
   focus: string; tasks: string; text: string; notes: string; player_note: string; show_players: boolean; blocks: Block[];
@@ -215,7 +219,8 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
         <MatchTile fact={fact} />
         <MdTile fact={fact} />
       </div>
-      {fact.team && <span className="small muted">{t('pl_team_line', { d: num(fact.team.dist), h: num(fact.team.hsr), a: num(fact.team.ad), n: fact.team.players })}</span>}
+      <Measures fact={fact} />
+      {fact.team && <span className="small muted">{t('pl_team_line_short', { n: fact.team.players })}</span>}
       {fact.blocks.length > 0 && (
         <div className="scroll"><table>
           <thead><tr><th>{t('pl_drill')}</th><th style={{ textAlign: 'right' }}>{t('pl_planned')}</th><th>{t('pl_in_openfield')}</th>
@@ -239,17 +244,20 @@ function FactView({ fact, loading, planLoad }: { fact?: Fact | null; loading: bo
   );
 }
 
-const VERDICT_COLOR: Record<string, string> = { in: 'var(--green)', usual: 'var(--green)', above: 'var(--amber)', higher: 'var(--amber)', below: 'var(--blue)', lower: 'var(--blue)' };
+const VERDICT_COLOR: Record<string, string> = { in: 'var(--green)', mostly_in: 'var(--green)', usual: 'var(--green)', above: 'var(--amber)',
+  higher: 'var(--amber)', below: 'var(--blue)', lower: 'var(--blue)', mixed: 'var(--amber)' };
+const MEASURES = ['dist', 'hsr', 'spr', 'ad'] as const;
+const signed = (v: number | null | undefined) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}%`);
 
 function MatchTile({ fact }: { fact: Fact }) {
   const m = fact.day?.vs_match;
   return (
     <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_vs_match')}</span>
-      {m?.ready ? <>
-        <b style={{ fontSize: 20, color: m.verdict ? VERDICT_COLOR[m.verdict] : undefined }}>{m.pct}%</b>
-        <span className="small muted">{m.target ? `${t('pl_target', { md: fact.day!.vs_md.md, v: m.target })} · ${t(`tv_${m.verdict}` as never)}` : t('pl_no_target')}</span>
-      </> : <>
-        <b style={{ fontSize: 20 }} className="faint">{m?.pct != null ? `~${m.pct}%` : '—'}</b>
+      {m?.ready && m.judged ? <>
+        <b style={{ fontSize: 20, color: m.verdict ? VERDICT_COLOR[m.verdict] : undefined }}>{t('pl_in_of', { n: m.in, of: m.judged })}</b>
+        <span className="small muted">{m.off.length ? `${t('pl_off')}: ${m.off.map((k) => t(`mm_${k}` as never)).join(', ')}` : t('pl_all_in')}</span>
+      </> : m?.ready ? <><b style={{ fontSize: 20 }}>—</b><span className="small muted">{t('pl_no_target')}</span></> : <>
+        <b style={{ fontSize: 20 }} className="faint">—</b>
         <span className="small muted">{t('pl_collect_match', { n: m?.matches ?? 0, need: m?.need ?? 4 })}</span>
       </>}
     </div>
@@ -262,13 +270,41 @@ function MdTile({ fact }: { fact: Fact }) {
   return (
     <div className="card" style={{ padding: 12, gap: 4 }}><span className="small muted">{t('pl_vs_md', { md: d.md })}</span>
       {d.ready ? <>
-        <b style={{ fontSize: 20, color: d.verdict ? VERDICT_COLOR[d.verdict] : undefined }}>{d.change! > 0 ? '+' : ''}{d.change}%</b>
-        <span className="small muted">{t(`mv_${d.verdict}` as never)} · {t('pl_usual_dist', { v: num(d.usual?.dist), n: d.sessions })}</span>
+        <b style={{ fontSize: 20, color: d.verdict ? VERDICT_COLOR[d.verdict] : undefined }}>{t(`mv_${d.verdict}` as never)}</b>
+        <span className="small muted">{t('pl_usual_of', { n: d.in ?? 0, of: d.judged ?? 0, s: d.sessions })}</span>
       </> : <>
-        <b style={{ fontSize: 20 }} className="faint">{d.change != null ? `~${d.change > 0 ? '+' : ''}${d.change}%` : '—'}</b>
+        <b style={{ fontSize: 20 }} className="faint">—</b>
         <span className="small muted">{t('pl_collect_md', { md: d.md, n: d.sessions, need: d.need })}</span>
       </>}
     </div>
+  );
+}
+
+/** The four measures: % of a match against the day's target, and against the usual same day. */
+function Measures({ fact }: { fact: Fact }) {
+  const m = fact.day?.vs_match, d = fact.day?.vs_md;
+  if (!m || !fact.day) return null;
+  const team = fact.day.team as Record<string, number>;
+  return (
+    <div className="scroll"><table>
+      <thead><tr><th>{t('pl_measure')}</th><th style={{ textAlign: 'right' }}>{t('pl_avg_player')}</th>
+        <th style={{ textAlign: 'right' }}>{t('pl_of_match')}</th><th style={{ textAlign: 'right' }}>{t('pl_target_col', { md: d?.md || '' })}</th><th>{t('pl_result')}</th>
+        <th style={{ textAlign: 'right' }}>{t('pl_vs_md', { md: d?.md || '' })}</th></tr></thead>
+      <tbody>{MEASURES.map((k) => {
+        const x = m.measures[k], y = d?.measures?.[k];
+        return (
+          <tr key={k}>
+            <td>{t(`mm_${k}` as never)}</td>
+            <td style={{ textAlign: 'right' }}>{num(team[k])}{k === 'ad' ? '' : ' м'}</td>
+            <td style={{ textAlign: 'right' }} className={m.ready ? '' : 'faint'}>{x?.pct != null ? `${m.ready ? '' : '~'}${x.pct}%` : '—'}</td>
+            <td style={{ textAlign: 'right' }}>{x?.target ? `${x.target}% ±10` : '—'}</td>
+            <td style={{ color: x?.verdict ? VERDICT_COLOR[x.verdict] : undefined }}>{x?.verdict ? t(`tv_${x.verdict}` as never) : m.ready ? '—' : t('pl_collecting')}</td>
+            <td style={{ textAlign: 'right', color: y?.verdict ? VERDICT_COLOR[y.verdict] : undefined }} className={d?.ready ? '' : 'faint'}>
+              {y?.change != null ? `${d?.ready ? '' : '~'}${signed(y.change)}` : '—'}</td>
+          </tr>
+        );
+      })}</tbody>
+    </table></div>
   );
 }
 

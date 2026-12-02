@@ -9,6 +9,7 @@ import PitchMap, { MapData } from '../components/PitchMap';
 import PlayerWellnessTab, { CheckinCard, usePlayerWellness } from './PlayerWellness';
 import { answerWord, SCORE_COLOR } from '../components/Checkin';
 import { AvailabilityActions, Episode, episodeNote } from '../components/Availability';
+import { Injury, InjuryHistory } from '../components/Injury';
 
 interface History {
   player: { id: number; name: string; shirt_number: number | null; position: string; foot: string };
@@ -196,6 +197,7 @@ export default function PlayerProfile() {
   const q = useApi<History>(clubPath(`players/${id}/load-history/`), [id]);
   const status = useApi<SquadStatus>(clubPath('squad-status/'));
   const avail = useApi<{ results: Episode[] }>(clubPath(`availability/?player=${id}&current=true`), [id]);
+  const injuries = useApi<{ results: Injury[] }>(clubPath(`injuries/?player=${id}&page_size=200`), [id]);
   const [fb, setFb] = useState<Football | null | 'none'>(null);
   useEffect(() => {
     setFb(null);
@@ -277,6 +279,8 @@ export default function PlayerProfile() {
                 {h.match_log[0] ? <LastMatchPhysical sessionId={h.match_log[0].session_id} playerId={p.id} /> : <section className="card muted">{t('no_match_data')}</section>}
                 {football ? <LatestOnTheBall f={football} /> : <section className="card muted">{fb === 'none' ? t('fb_none') : t('loading')}</section>}
               </div>
+              {injuries.data && <InjuryHistory player={{ id: p.id, name: p.name }} injuries={injuries.data.results}
+                onChanged={() => { injuries.reload(); avail.reload(); status.reload(); }} />}
             </>}
 
             {tab === 'load' && <>

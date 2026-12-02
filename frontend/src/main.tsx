@@ -17,6 +17,7 @@ import Players from './pages/Players';
 import PlayerProfile from './pages/PlayerProfile';
 import Settings from './pages/Settings';
 import Wellness from './pages/Wellness';
+import Injuries from './pages/Injuries';
 import PlayerApp from './pages/PlayerApp';
 
 // A player opening his link for the first time gets his phone's language.
@@ -100,7 +101,9 @@ function Shell() {
   if (auth.club() !== club.club_id) auth.setClub(club.club_id);
   const links: [string, string, keyof typeof ICONS][] = [
     ['/', t('nav_today'), 'today'], ['/sessions', t('nav_sessions'), 'sessions'], ['/week', t('nav_week'), 'week'], ['/plan', t('nav_plan'), 'plan'],
-    ['/players', t('nav_players'), 'players'], ['/wellness', t('nav_wellness'), 'wellness'], ['/settings', t('nav_settings'), 'settings'],
+    ['/players', t('nav_players'), 'players'], ['/wellness', t('nav_wellness'), 'wellness'],
+    ...(['club_admin', 'scout'].includes(club.role) ? [] : [['/injuries', t('nav_injuries'), 'injury'] as [string, string, keyof typeof ICONS]]),
+    ['/settings', t('nav_settings'), 'settings'],
   ];
   return (
     <div className="app">
@@ -135,6 +138,7 @@ function Shell() {
           <Route path="/players/sources" element={<PlayerSources />} />
           <Route path="/players/:id" element={<PlayerProfile />} />
           <Route path="/wellness" element={<Wellness />} />
+          <Route path="/injuries" element={<Injuries />} />
           <Route path="/settings" element={<Settings role={club.role} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

@@ -435,10 +435,13 @@ class PlayerAvailability(ClubOwnedModel):
 
     diagnosis = EncryptedTextField(blank=True, default='')
     clinical_notes = EncryptedTextField(blank=True, default='')
+    injury = models.ForeignKey('medical.Injury', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='availability_episodes',
+                               help_text='The injury this episode belongs to (out → modified → back is one injury).')
 
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
 
-    _club_check_fields = ('player',)
+    _club_check_fields = ('player', 'injury')
 
     class Meta:
         ordering = ['-start_date']

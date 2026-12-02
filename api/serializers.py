@@ -105,7 +105,7 @@ class AvailabilityStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlayerAvailability
         fields = ('id', 'player', 'player_name', 'status', 'reason', 'start_date',
-                  'expected_return', 'actual_return')
+                  'expected_return', 'actual_return', 'injury')
         read_only_fields = fields
 
 
@@ -122,6 +122,8 @@ class AvailabilityMedicalSerializer(AvailabilityStatusSerializer):
         if club is not None:
             # Other clubs' players are simply "does not exist" — no cross-tenant probing.
             self.fields['player'].queryset = Player.objects.filter(club=club)
+            from medical.models import Injury
+            self.fields['injury'].queryset = Injury.objects.filter(club=club)
 
     def validate_player(self, player):
         if player.club_id != self.context['club'].id:

@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from medical import api as medical
 from planning import api as planning
 from wellness import api as wellness
 
@@ -13,6 +14,7 @@ club_router.register('players', views.PlayerViewSet, basename='player')
 club_router.register('matches', views.MatchViewSet, basename='match')
 club_router.register('loads', views.PlayerLoadViewSet, basename='load')
 club_router.register('availability', views.AvailabilityViewSet, basename='availability')
+club_router.register('injuries', medical.InjuryViewSet, basename='injury')
 club_router.register('identities', views.ExternalIdentityViewSet, basename='identity')
 club_router.register('periods', views.ActivityPeriodViewSet, basename='period')
 club_router.register('metrics/definitions', views.MetricDefinitionViewSet, basename='metric-definition')

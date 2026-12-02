@@ -210,12 +210,22 @@ class AvailabilityViewSet(ClubScopedMixin, mixins.ListModelMixin, mixins.Retriev
         start = serializer.validated_data['start_date']
         PlayerAvailability.objects.filter(club=self.club, player=serializer.validated_data['player'],
                                           actual_return__isnull=True, start_date__lte=start).update(actual_return=start)
-        obj = serializer.save(club=self.club, created_by=self.request.user)
+        extra = {}
+        if serializer.validated_data.get('reason') == PlayerAvailability.Reason.INJURY and not serializer.validated_data.get('injury'):
+            # A status change during an injury (out → modified training) stays part of the same injury.
+            from medical.models import Injury
+            extra['injury'] = Injury.objects.filter(club=self.club, player=serializer.validated_data['player'],
+                                                    return_date__isnull=True).order_by('-date').first()
+        obj = serializer.save(club=self.club, created_by=self.request.user, **extra)
         log_event(action=AuditLog.Action.MEDICAL_RECORD_CHANGED, request=self.request, club=self.club,
                   extra_info={'availability_id': obj.pk, 'op': 'create'})
 
     def perform_update(self, serializer):
         obj = serializer.save()
+        if serializer.validated_data.get('actual_return') and obj.injury_id and obj.injury.return_date is None:
+            # "Back in full training" on the last episode of an injury ends the injury too.
+            obj.injury.return_date = max(obj.actual_return, obj.injury.date)
+            obj.injury.save(update_fields=['return_date', 'updated_at'])
         log_event(action=AuditLog.Action.MEDICAL_RECORD_CHANGED, request=self.request, club=self.club,
                   extra_info={'availability_id': obj.pk, 'op': 'update', 'fields': sorted(serializer.validated_data)})
 

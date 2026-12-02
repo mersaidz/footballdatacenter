@@ -5,6 +5,9 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    th_src_title: "Откуда стартовые значения",
+    th_src_text: "Стартовые цели построены по общему шаблону тренировочной недели, который описан в исследованиях профессиональных команд — резервной команды «Барселоны» и команд АПЛ: MD-4 — много ускорений и торможений, MD-3 — ближе всего к матчу по объёму и скоростному бегу, дальше снижение к MD-1. Проценты округлены и не взяты из одной таблицы: в разных командах они заметно отличаются (пороги скорости, стиль игры, тренер). Поэтому это ориентир на первые недели; дальше лучше перейти на свои значения кнопкой «Предложить цели по нашим данным».",
+    th_src_md6: "MD-6, MD-5 и MD+2 в этих работах почти не встречаются: там матч раз в неделю, и неделя идёт от MD+1 до MD-1. Эти дни бывают при паузе больше недели — сборы, перерыв на сборные, неровный календарь. Для них значения выставлены по аналогии с соседними днями.",
     th_group_corridor: "Коридор тренировочного дня",
     th_corridor: "Коридор вокруг цели дня, ± п.п. от % матча",
     th_md_corridor: "«Как обычно» к прошлым таким же дням, ± %",
@@ -439,6 +442,9 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    th_src_title: "Where the starting values come from",
+    th_src_text: "The starting targets follow the general pattern of a training week described in studies of professional teams — FC Barcelona’s reserve team and Premier League teams: MD-4 with many accelerations and decelerations, MD-3 closest to a match in volume and high-speed running, then less towards MD-1. The percentages are rounded and not taken from one table: they differ a lot between teams (speed thresholds, playing style, coach). Use them for the first weeks, then move to your own with “Suggest targets from our data”.",
+    th_src_md6: "MD-6, MD-5 and MD+2 hardly appear in these studies: one match a week, the week runs from MD+1 to MD-1. These days happen with more than a week between matches — camps, international breaks, uneven fixtures. Their values follow the neighbouring days.",
     th_group_corridor: "Training day corridor",
     th_corridor: "Corridor around the day’s target, ± points of % of a match",
     th_md_corridor: "“As usual” against earlier same days, ± %",

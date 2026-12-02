@@ -151,6 +151,13 @@ const TH_GROUPS = [
 interface LoadSettings { values: Record<string, number>; defaults: Record<string, number>; limits: Record<string, { min: number; max: number; step: number }>; changed: string[];
   md_targets: Record<string, Record<string, number>>; md_targets_default: Record<string, Record<string, number>>; md_tolerance: number; min_history: number }
 const MD_MEASURES = ['dist', 'hsr', 'spr', 'ad'];
+// Where the starting targets come from (the pattern of the week, not their numbers)
+const SOURCES: [string, string][] = [
+  ['Martín-García et al. (2018). Quantification of a professional football team’s external load using a microcycle structure. J Strength Cond Res (FC Barcelona B)', 'https://researchonline.ljmu.ac.uk/id/eprint/9011/'],
+  ['Akenhead et al. (2016). Examining the external training load of an English Premier League football team with special reference to acceleration. J Strength Cond Res', 'https://pubmed.ncbi.nlm.nih.gov/26817740'],
+  ['Anderson et al. (2016). Quantification of seasonal-long physical load in soccer players with different starting status from the English Premier League. J Sports Sci', 'https://pubmed.ncbi.nlm.nih.gov/26915393/'],
+  ['Kelly et al. (2019). Quantification of training and match-load distribution across a season in elite English Premier League soccer players. Science and Medicine in Football', 'https://unleash.catapult.com/wp-content/uploads/research/Football%20(Soccer)/Kelly%20(2019)%20Quantification%20of%20training%20and%20match-load%20distribution%20across%20a%20season%20in%20elite%20English%20Premier%20Leauge%20soccer%20players.pdf'],
+];
 const MD_DAYS = ['MD+1', 'MD+2', 'MD-6', 'MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD'];
 interface Suggest { weeks: number; need: number; targets: Record<string, Record<string, number>> }
 
@@ -202,6 +209,14 @@ function ThresholdsCard() {
       {d && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="small muted" style={{ padding: '8px 0 0', fontWeight: 500 }}>{t('th_md_title')}</span>
         <span className="small muted">{t('th_md_hint', { t: d.md_tolerance, n: d.min_history })}</span>
+        <details className="small muted" style={{ lineHeight: 1.5 }}>
+          <summary style={{ cursor: 'pointer', color: 'var(--text-2)' }}>{t('th_src_title')}</summary>
+          <p style={{ margin: '8px 0' }}>{t('th_src_text')}</p>
+          <ul style={{ margin: '0 0 8px', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {SOURCES.map(([label, url]) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{label}</a></li>)}
+          </ul>
+          <p style={{ margin: 0 }}>{t('th_src_md6')}</p>
+        </details>
         <div className="row">
           <button type="button" className="pill" onClick={() => {
             setSuggestMsg('');

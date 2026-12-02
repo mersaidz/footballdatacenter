@@ -29,8 +29,8 @@ from football.services import performance as perf
 MIN_HISTORY = 4
 MD_TOLERANCE = 15          # % around the usual MD-3 that is still "as usual"
 # % of the match for each day: volume (distance), intensity (HSR), top speed (sprint), mechanical load (acc+dec).
-# Starting values only: the usual microcycle pattern described in studies of professional teams (e.g. Akenhead et al. 2016,
-# Martín-García et al. 2018), rounded, not copied from one table. The club sets its own in Settings, or takes its own medians.
+# Starting values only: the usual microcycle pattern described in studies of professional teams (Martín-García 2018, Akenhead 2016,
+# Anderson 2016, Kelly 2019), rounded, not copied from one table; MD-6, MD-5, MD+2 by analogy (one match a week there). The club sets its own in Settings, or takes its own medians.
 MEASURES = ('dist', 'hsr', 'spr', 'ad')
 DEFAULT_MD_TARGETS = {
     'MD+1': {'dist': 30, 'hsr': 20, 'spr': 15, 'ad': 30},      # compensatory for those who did not play

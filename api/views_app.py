@@ -292,6 +292,18 @@ class MatchReportView(_LoadView):
         return resp
 
 
+class SuggestTargetsView(_LoadView):
+    """GET /clubs/{id}/load-settings/suggest/?weeks=8 — what the club's own MD-4, MD-3… really gave, as % of a match."""
+
+    def get(self, request, club_id=None):
+        from football.services import day_load
+        try:
+            weeks = max(2, min(26, int(request.query_params.get('weeks') or 8)))
+        except ValueError:
+            weeks = 8
+        return Response(day_load.suggest_targets(_team(self), weeks, _date(request.query_params.get('to'))))
+
+
 class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
     """
     GET /clubs/{id}/load-settings/   the club's status thresholds, the defaults and the allowed range
@@ -312,7 +324,7 @@ class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
                 'limits': {k: {'min': lo, 'max': hi, 'step': st} for k, (lo, hi, st) in T.LIMITS.items()},
                 'changed': sorted(k for k in stored if k != 'md_targets') + (['md_targets'] if stored.get('md_targets') else []),
                 'md_targets': day_load.md_targets(self.club), 'md_targets_default': day_load.DEFAULT_MD_TARGETS,
-                'md_tolerance': day_load.TARGET_TOLERANCE, 'min_history': day_load.MIN_HISTORY}
+                'md_tolerance': th.corridor, 'min_history': day_load.MIN_HISTORY}
 
     def get(self, request, club_id=None):
         return Response(self._payload())

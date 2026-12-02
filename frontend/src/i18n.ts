@@ -5,6 +5,12 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    th_group_corridor: "Коридор тренировочного дня",
+    th_corridor: "Коридор вокруг цели дня, ± п.п. от % матча",
+    th_md_corridor: "«Как обычно» к прошлым таким же дням, ± %",
+    th_suggest: "Предложить цели по нашим данным",
+    th_suggest_none: "Пока мало данных: нужно хотя бы {n} одинаковых дня за {w} недель и {n} матча. Оставьте цели по умолчанию.",
+    th_suggest_done: "Подставлены медианы ваших дней за {w} недель: {days}. Проверьте и нажмите «Сохранить».",
     ms_dist: "дист.",
     ms_hsr: "HSR",
     ms_spr: "спр.",
@@ -433,6 +439,12 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    th_group_corridor: "Training day corridor",
+    th_corridor: "Corridor around the day’s target, ± points of % of a match",
+    th_md_corridor: "“As usual” against earlier same days, ± %",
+    th_suggest: "Suggest targets from our data",
+    th_suggest_none: "Not enough data yet: at least {n} days of a kind in {w} weeks and {n} matches. Keep the default targets.",
+    th_suggest_done: "Filled in the medians of your days over {w} weeks: {days}. Check and press Save.",
     ms_dist: "dist",
     ms_hsr: "HSR",
     ms_spr: "spr",

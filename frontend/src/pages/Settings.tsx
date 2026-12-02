@@ -146,16 +146,19 @@ function LogoCard() {
 const TH_GROUPS = [
   ['th_group_status', ['reduce_above', 'hold_above', 'build_below', 'build_hsr_below', 'vmax_pct', 'vmax_days', 'no_session_days', 'returning_days']],
   ['th_group_match', ['md1_minutes', 'pct_green', 'pct_red']],
+  ['th_group_corridor', ['corridor', 'md_corridor']],
 ] as const;
 interface LoadSettings { values: Record<string, number>; defaults: Record<string, number>; limits: Record<string, { min: number; max: number; step: number }>; changed: string[];
   md_targets: Record<string, Record<string, number>>; md_targets_default: Record<string, Record<string, number>>; md_tolerance: number; min_history: number }
 const MD_MEASURES = ['dist', 'hsr', 'spr', 'ad'];
-const MD_DAYS = ['MD+1', 'MD+2', 'MD-6', 'MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1'];
+const MD_DAYS = ['MD+1', 'MD+2', 'MD-6', 'MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD'];
+interface Suggest { weeks: number; need: number; targets: Record<string, Record<string, number>> }
 
 function ThresholdsCard() {
   const q = useApi<LoadSettings>(clubPath('load-settings/'));
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [mdDraft, setMdDraft] = useState<Record<string, Record<string, string>> | null>(null);
+  const [suggestMsg, setSuggestMsg] = useState('');
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
   const d = q.data;
@@ -199,6 +202,20 @@ function ThresholdsCard() {
       {d && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="small muted" style={{ padding: '8px 0 0', fontWeight: 500 }}>{t('th_md_title')}</span>
         <span className="small muted">{t('th_md_hint', { t: d.md_tolerance, n: d.min_history })}</span>
+        <div className="row">
+          <button type="button" className="pill" onClick={() => {
+            setSuggestMsg('');
+            api<Suggest>(clubPath('load-settings/suggest/?weeks=8')).then((r) => {
+              const days = Object.keys(r.targets);
+              if (!days.length) { setSuggestMsg(t('th_suggest_none', { n: r.need, w: r.weeks })); return; }
+              const next: Record<string, Record<string, string>> = { ...(mdDraft || {}) };
+              days.forEach((k) => { next[k] = { ...(next[k] || {}), ...Object.fromEntries(MD_MEASURES.filter((m) => r.targets[k][m] != null).map((m) => [m, String(r.targets[k][m])])) }; });
+              setMdDraft(next); setSaved(false);
+              setSuggestMsg(t('th_suggest_done', { days: days.map((k) => `${k} (${r.targets[k].days})`).join(', '), w: r.weeks }));
+            }).catch((e: ApiError) => setSuggestMsg(e.detail));
+          }}>{t('th_suggest')}</button>
+          {suggestMsg && <span className="small muted">{suggestMsg}</span>}
+        </div>
         <div className="scroll"><table>
           <thead><tr><th>{t('pl_md')}</th>{MD_MEASURES.map((m) => <th key={m} style={{ textAlign: 'right' }}>{t(`mm_${m}` as never)}, %</th>)}</tr></thead>
           <tbody>{MD_DAYS.map((k) => (

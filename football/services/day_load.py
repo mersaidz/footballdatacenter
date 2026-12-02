@@ -29,7 +29,8 @@ from football.services import performance as perf
 MIN_HISTORY = 4
 MD_TOLERANCE = 15          # % around the usual MD-3 that is still "as usual"
 # % of the match for each day: volume (distance), intensity (HSR), top speed (sprint), mechanical load (acc+dec).
-# Indicative values from microcycle studies of professional teams; the club sets its own in Settings.
+# Starting values only: the usual microcycle pattern described in studies of professional teams (e.g. Akenhead et al. 2016,
+# Martín-García et al. 2018), rounded, not copied from one table. The club sets its own in Settings, or takes its own medians.
 MEASURES = ('dist', 'hsr', 'spr', 'ad')
 DEFAULT_MD_TARGETS = {
     'MD+1': {'dist': 30, 'hsr': 20, 'spr': 15, 'ad': 30},      # compensatory for those who did not play
@@ -108,14 +109,14 @@ def _match_refs(rows, gk, players) -> tuple[dict, dict, dict, int]:
     return own, line, team or {}, len({r.session_id for r in matches})
 
 
-def _verdicts(day: dict, ref: dict, targets: dict) -> dict:
+def _verdicts(day: dict, ref: dict, targets: dict, tol: int = TARGET_TOLERANCE) -> dict:
     out = {}
     for k in MEASURES:
         pct = round(day[k] / ref[k] * 100) if ref.get(k) else None
         t = targets.get(k)
         v = None
         if pct is not None and t:
-            v = 'in' if abs(pct - t) <= TARGET_TOLERANCE else 'above' if pct > t else 'below'
+            v = 'in' if abs(pct - t) <= tol else 'above' if pct > t else 'below'
         out[k] = {'pct': pct, 'target': t, 'verdict': v}
     return out
 
@@ -161,7 +162,8 @@ def judge_day(team, day: date, md_code: str = '') -> dict | None:
     own, line, team_ref, n_matches = _match_refs(history, gk, list(Player.objects.filter(club=team.club, current_team=team)))
     targets = md_targets(team.club).get(md) or {}
     out_now, _back = perf.availability_on(list(players.values()), day)
-    split = for_club(team.club).md1_minutes
+    th = for_club(team.club)
+    split = th.md1_minutes
 
     per_player = defaultdict(lambda: defaultdict(float))
     tags = defaultdict(set)
@@ -192,7 +194,7 @@ def judge_day(team, day: date, md_code: str = '') -> dict | None:
             continue
         ref, source = (own[pid], 'own') if pid in own else (line[row['line']], 'line') if row['line'] in line else (team_ref, 'team')
         row['source'] = source
-        row['measures'] = _verdicts(d, ref, targets)
+        row['measures'] = _verdicts(d, ref, targets, th.corridor)
         row['verdict'] = _overall(row['measures'])
         judged.append(row)
 
@@ -208,7 +210,7 @@ def judge_day(team, day: date, md_code: str = '') -> dict | None:
         med = round(median(pcts)) if pcts else None
         v = None
         if ready and med is not None and targets.get(k):
-            v = 'in' if abs(med - targets[k]) <= TARGET_TOLERANCE else 'above' if med > targets[k] else 'below'
+            v = 'in' if abs(med - targets[k]) <= th.corridor else 'above' if med > targets[k] else 'below'
         summary[k] = {'pct': med, 'target': targets.get(k), 'verdict': v,
                       'in': sum(1 for r in judged if r['measures'][k]['verdict'] == 'in'),
                       'above': sum(1 for r in judged if r['measures'][k]['verdict'] == 'above'),
@@ -239,8 +241,8 @@ def judge_day(team, day: date, md_code: str = '') -> dict | None:
                 'off_players': [{'name': r['name'], 'n': r['n'], 'line': r['line'],
                                  'off': [(k, r['measures'][k]['pct'], r['measures'][k]['verdict']) for k in r['off']]} for r in off],
                 'by_line': by_line}
-    return {'md': md, 'match_day': is_match_day, 'team': typical, 'vs_match': vs_match,
-            'vs_md': _vs_same_day(team, day, md, typical, gk, min(SMALL_GROUP + 1, len(judged))) if not is_match_day else _empty_md(md),
+    return {'md': md, 'match_day': is_match_day, 'team': typical, 'vs_match': vs_match, 'corridor': th.corridor, 'md_corridor': th.md_corridor,
+            'vs_md': _vs_same_day(team, day, md, typical, gk, min(SMALL_GROUP + 1, len(judged)), th.md_corridor) if not is_match_day else _empty_md(md),
             'load': load, 'individual': individual, 'keepers': keepers, 'played': played,
             'sessions': [{'id': s.pk, 'name': s.name, 'players': len(size[s.pk]), 'type': s.session_type,
                           'start': s.start.isoformat()} for s in sorted(sessions.values(), key=lambda s: s.start)]}
@@ -269,7 +271,7 @@ def _typical_day(team, day: date, gk, min_size: int = SMALL_GROUP + 1) -> dict |
     return {k: median([tot[pid][k] for pid in ps]) for k in ('dist', 'hsr', 'spr', 'ad')}
 
 
-def _vs_same_day(team, day: date, md: str, now: dict | None, gk, min_size: int = SMALL_GROUP + 1) -> dict:
+def _vs_same_day(team, day: date, md: str, now: dict | None, gk, min_size: int = SMALL_GROUP + 1, tol: int = MD_TOLERANCE) -> dict:
     out = _empty_md(md)
     if not md or not now:
         return out
@@ -295,7 +297,7 @@ def _vs_same_day(team, day: date, md: str, now: dict | None, gk, min_size: int =
         c = round((now[k] / usual[k] - 1) * 100) if usual[k] else None
         v = None
         if out['ready'] and c is not None:
-            v = 'usual' if abs(c) <= MD_TOLERANCE else 'higher' if c > 0 else 'lower'
+            v = 'usual' if abs(c) <= tol else 'higher' if c > 0 else 'lower'
         out['measures'][k] = {'change': c, 'verdict': v}
     out['change'] = out['measures']['dist']['change']
     judged = [m['verdict'] for m in out['measures'].values() if m['verdict']]
@@ -316,3 +318,31 @@ def load_verdict(planned: str, actual: str | None) -> str | None:
         return None
     d = LOAD_ORDER.index(actual) - LOAD_ORDER.index(planned)
     return 'as_planned' if d == 0 else 'higher' if d > 0 else 'lower'
+
+
+def suggest_targets(team, weeks: int = 8, today: date | None = None) -> dict:
+    """
+    What the club's own days really gave, as % of a match: for each day code with 4+ days in the last `weeks`
+    weeks, the median of the typical player's % per measure. Offered as targets; S&C decides.
+    """
+    from datetime import timedelta
+    from django.utils import timezone
+    today = today or timezone.localdate()
+    start = today - timedelta(weeks=weeks)
+    days = sorted({s.start.date() for s in TrainingSession.objects.filter(team=team, start__date__gte=start, start__date__lte=today)
+                   .exclude(session_type='match')})
+    by_md = defaultdict(lambda: defaultdict(list))
+    for d in days:
+        j = judge_day(team, d)
+        if not j or j['match_day'] or not j['md'] or not j['vs_match']['ready']:
+            continue
+        for k, x in j['vs_match']['measures'].items():
+            if x['pct'] is not None:
+                by_md[j['md']][k].append(x['pct'])
+        by_md[j['md']]['_days'].append(1)
+    out = {}
+    for md, vals in by_md.items():
+        n = len(vals['_days'])
+        if n >= MIN_HISTORY:
+            out[md] = {k: round(median(vals[k])) for k in MEASURES if vals.get(k)} | {'days': n}
+    return {'from': start.isoformat(), 'to': today.isoformat(), 'weeks': weeks, 'targets': out, 'need': MIN_HISTORY}

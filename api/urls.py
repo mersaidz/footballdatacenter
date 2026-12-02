@@ -29,6 +29,7 @@ urlpatterns = [
     path('clubs/<int:club_id>/squad-status/', views_app.SquadStatusView.as_view(), name='squad_status'),
     path('clubs/<int:club_id>/logo/', views_app.ClubLogoView.as_view(), name='club_logo'),
     path('clubs/<int:club_id>/load-settings/', views_app.LoadSettingsView.as_view(), name='club_load_settings'),
+    path('clubs/<int:club_id>/load-settings/suggest/', views_app.SuggestTargetsView.as_view(), name='club_load_suggest'),
     path('clubs/<int:club_id>/reports/match/<int:pk>.<str:fmt>', views_app.MatchReportView.as_view(), name='match_report'),
     path('clubs/<int:club_id>/reports/daily.<str:fmt>', views_app.DailyReportView.as_view(), name='daily_report'),
     path('clubs/<int:club_id>/reports/session/<int:pk>.<str:fmt>', views_app.SessionReportView.as_view(), name='session_report'),

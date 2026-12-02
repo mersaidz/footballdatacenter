@@ -23,6 +23,8 @@ class Thresholds:
     md1_minutes: int = 60          # MD+1: played this many minutes or more → recovery group, fewer → top-up
     pct_green: int = 95            # match report: ≥ this % of the player's usual match is green…
     pct_red: int = 85              # …below this is red, in between amber
+    corridor: int = 10             # a training day is "in the corridor" within ± this many points of its target (% of a match)
+    md_corridor: int = 15          # against the usual same day: ± this many % is "as usual"
 
     @property
     def vmax_share(self) -> float:
@@ -44,6 +46,8 @@ LIMITS: dict[str, tuple[float, float, float]] = {
     'md1_minutes': (30, 90, 5),
     'pct_green': (85, 100, 1),
     'pct_red': (60, 95, 1),
+    'corridor': (3, 25, 1),
+    'md_corridor': (5, 30, 1),
 }
 INTS = {f.name for f in fields(Thresholds) if f.type in ('int', int)}
 

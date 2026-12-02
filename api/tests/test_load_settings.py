@@ -53,3 +53,29 @@ def test_match_colours_and_md1_split():
     th = {'pct_green': 90, 'pct_red': 80}
     assert (pct_color(91, th), pct_color(85, th), pct_color(79, th)) == (GOOD, OK_, LOW)
     assert pct_color(91) == OK_          # default 95/85
+
+
+def test_targets_suggested_from_the_clubs_own_days(make_member, club):
+    from datetime import date, datetime, timedelta, timezone as tz
+    from clubs.models import Player, Team
+    from football.models import PlayerLoad, TrainingSession
+    team = Team.objects.create(club=club, name='First', is_own=True)
+    players = [Player.objects.create(club=club, full_name=f'P{i}', current_team=team, primary_position='CM') for i in range(5)]
+    t0 = datetime(2026, 9, 7, 10, tzinfo=tz.utc)
+    def day(k, kind, md, dist, hsr):
+        s = TrainingSession.objects.create(club=club, team=team, start=t0 + timedelta(days=k), session_type=kind, md_code=md)
+        for p in players:
+            PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='of', duration_min=90 if kind == 'match' else 75,
+                                      total_distance_m=dist, hsr_distance_m=hsr, sprint_distance_m=hsr // 5, accelerations=20,
+                                      decelerations=20, participation='full')
+    for w in range(4):
+        day(w, 'match', 'MD', 10000, 600)                           # four matches first: the reference
+    for w in range(4):
+        day(7 * w + 10, 'training', 'MD-3', 7100 + 100 * w, 300)   # their MD-3 is ~72% distance, 50% HSR
+    _, sc = make_member(club, 'sports_scientist')
+    r = sc.get(f'/api/clubs/{club.pk}/load-settings/suggest/?weeks=8&to=2026-10-12')
+    assert r.status_code == 200
+    md3 = r.data['targets']['MD-3']
+    assert md3['dist'] in (72, 73) and md3['hsr'] == 50 and md3['days'] >= 4
+    r = sc.put(f'/api/clubs/{club.pk}/load-settings/', {'values': {'corridor': 8}}, format='json')
+    assert r.data['values']['corridor'] == 8 and r.data['md_tolerance'] == 8

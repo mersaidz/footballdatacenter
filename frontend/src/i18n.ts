@@ -7,6 +7,10 @@ const D = {
   ru: {
     pl_month_view: "Месяц",
     pl_this_month: "Этот месяц",
+    pl_xlsx_month: "Excel за месяц",
+    pl_xlsx_season: "Excel за сезон",
+    pl_xlsx_busy: "Готовим файл…",
+    pl_xlsx_hint: "План по дням, упражнения и итоги по месяцам — вместе с тем, что записал OpenField",
     pl_year: "Год",
     pl_only_recorded: "есть данные OpenField, плана нет",
     pl_recorded_n: "данные: {n}",
@@ -449,6 +453,10 @@ const D = {
   en: {
     pl_month_view: "Month",
     pl_this_month: "This month",
+    pl_xlsx_month: "Excel for the month",
+    pl_xlsx_season: "Excel for the season",
+    pl_xlsx_busy: "Preparing the file…",
+    pl_xlsx_hint: "Plan by day, drills and monthly totals, with what OpenField recorded",
     pl_year: "Year",
     pl_only_recorded: "OpenField data, no plan",
     pl_recorded_n: "recorded: {n}",

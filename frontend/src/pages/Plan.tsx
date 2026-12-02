@@ -2,8 +2,8 @@
 // what OpenField measured, the season counted and the club's drill library.
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError, clubPath, useApi } from '../api';
-import { day, num, t, weekday } from '../i18n';
+import { api, ApiError, clubPath, download, useApi } from '../api';
+import { day, getLang, num, t, weekday } from '../i18n';
 import { Icon, ICONS, Seg, State } from '../components/ui';
 
 type Kind = 'training' | 'recovery' | 'match' | 'rest' | 'other';
@@ -154,6 +154,7 @@ function MonthView() {
             {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 4 + i).map((y) => <option key={y} value={y}>{y}</option>)}</select>
           <button className="pill" onClick={() => setMonth(addMonths(month, 1))} aria-label={t('next')}><Icon d={ICONS.right} /></button>
           <button className="pill" onClick={() => setMonth(firstOfMonth(today))}>{t('pl_this_month')}</button>
+          <ExcelButton from={month} to={last} label={t('pl_xlsx_month')} />
         </div>
       </div>
       <div className="row small muted" style={{ gap: 14 }}>
@@ -435,6 +436,18 @@ interface Season { from: string; to: string; plans: number; trainings: number; m
   by_load: Record<string, number>; by_stage: Record<string, number>; by_focus: Record<string, number>; minutes_by_drill: Record<string, number>;
   by_month: Record<string, Record<string, number>> }
 
+/** The plan of a period with what OpenField measured, as an Excel workbook (days, drills, months). */
+function ExcelButton({ from, to, label }: { from: string; to: string; label: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button className="pill" disabled={busy} title={t('pl_xlsx_hint')} onClick={() => {
+      setBusy(true);
+      download(clubPath(`plans/export.xlsx?from=${from}&to=${to}&lang=${getLang()}`), `plan-${from}-${to}.xlsx`)
+        .catch(() => alert(t('download_failed'))).finally(() => setBusy(false));
+    }}>{busy ? t('pl_xlsx_busy') : label}</button>
+  );
+}
+
 function SeasonView() {
   const q = useApi<Season>(clubPath('plans/season/'));
   const s = q.data;
@@ -445,7 +458,8 @@ function SeasonView() {
   return (
     <State loading={q.loading} error={q.error} empty={!!s && !s.plans} onRetry={q.reload}>
       {s && <>
-        <h1>{t('pl_season_title')}</h1>
+        <div className="row" style={{ justifyContent: 'space-between' }}><h1>{t('pl_season_title')}</h1>
+          <ExcelButton from={s.from > addDays(s.to, -365) ? s.from : addDays(s.to, -365)} to={s.to} label={t('pl_xlsx_season')} /></div>
         <span className="small muted" style={{ marginTop: -8 }}>{day(s.from, { day: 'numeric', month: 'long', year: 'numeric' })} — {day(s.to, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
         <div className="grid" style={{ '--min': '160px' } as React.CSSProperties}>
           {[[t('pl_s_trainings'), s.trainings], [t('pl_s_matches'), s.matches], [t('pl_s_rest'), s.rest], [t('pl_s_with_fact'), `${s.with_fact} / ${s.trainings}`]].map(([l, v]) => (

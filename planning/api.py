@@ -9,6 +9,7 @@ Training plan endpoints (club staff).
   POST   /clubs/{id}/plans/copy-week/  {from, to}             copy a week (Mondays); days with a plan are kept
   GET    /clubs/{id}/plans/season/?from=&to=                  the season counted
   GET    /clubs/{id}/plans/library/?from=                     the club's drills with what they really gave
+  GET    /clubs/{id}/plans/export.xlsx?from=&to=&lang=        the plan of a period (up to a year) with the fact, for Excel
 
 Everyone on the staff reads; coaches, S&C, analysts and the club admin write (EDIT_PLANS).
 """
@@ -148,6 +149,27 @@ class SeasonView(_PlanView):
         end = _d(request.query_params.get('to'), max(today, TrainingPlan.objects.filter(team=team).order_by('-date')
                                                        .values_list('date', flat=True).first() or today))
         return Response(svc.season(team, start, end))
+
+
+class ExportView(_PlanView):
+    """GET /clubs/{id}/plans/export.xlsx?from=&to=&fact=1 — the plan of a period with what was measured, for Excel."""
+
+    def get(self, request, club_id=None):
+        from django.http import HttpResponse
+        from . import export
+        team = self.team()
+        today = timezone.localdate()
+        start = _d(request.query_params.get('from'), date(today.year, 1, 1))
+        end = _d(request.query_params.get('to'), today)
+        if end < start or (end - start).days > 400:
+            raise ValidationError(_('Ask for at most a year at a time.'))
+        from django.utils import translation
+        lang = request.query_params.get('lang') or translation.get_language() or 'ru'
+        with translation.override('en' if lang.startswith('en') else 'ru'):
+            body = export.workbook(team, start, end, with_fact=request.query_params.get('fact', '1') != '0')
+        resp = HttpResponse(body, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        resp['Content-Disposition'] = f'attachment; filename="plan-{start.isoformat()}-{end.isoformat()}.xlsx"'
+        return resp
 
 
 class LibraryView(_PlanView):

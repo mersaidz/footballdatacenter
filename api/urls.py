@@ -41,6 +41,7 @@ urlpatterns = [
     path('clubs/<int:club_id>/plans/copy-week/', planning.CopyWeekView.as_view(), name='plans_copy_week'),
     path('clubs/<int:club_id>/plans/season/', planning.SeasonView.as_view(), name='plans_season'),
     path('clubs/<int:club_id>/plans/library/', planning.LibraryView.as_view(), name='plans_library'),
+    path('clubs/<int:club_id>/plans/export.xlsx', planning.ExportView.as_view(), name='plans_export'),
     path('clubs/<int:club_id>/plans/<int:pk>/', planning.PlanView.as_view(), name='plan'),
     path('clubs/<int:club_id>/wellness/', wellness.SquadWellnessView.as_view(), name='squad_wellness'),
     path('clubs/<int:club_id>/rpe/', wellness.StaffRpeView.as_view(), name='staff_rpe'),

@@ -245,3 +245,21 @@ def test_whole_day_per_player_rehab_apart_topup_and_no_gps(make_member, club, te
     f = r.data['fact']
     assert f['blocks'][0]['no_gps'] and f['blocks'][0]['period'] is None and f['planned_minutes'] == 80
     assert f['session']['id'] == main.pk and f['minutes'] == 90            # main 80 + top-up 10; the rehab group is not the team's
+
+
+def test_export_the_plan_to_excel(make_member, club, team):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    _, coach = make_member(club, 'head_coach')
+    coach.post(u(club, 'plans/'), {'date': '2026-08-05', 'md_code': 'MD-3', 'load': 'high', 'notes': 'для штаба',
+                                    'text': 'Разминка: рондо 10 мин\nОсновная: 8х8 40х30м 3х5 мин\nЗал 16.00-16.40'}, format='json')
+    coach.post(u(club, 'plans/'), {'date': '2026-08-09', 'kind': 'rest'}, format='json')
+    r = coach.get(u(club, 'plans/export.xlsx?from=2026-08-01&to=2026-08-31'))
+    assert r.status_code == 200 and 'plan-2026-08-01-2026-08-31.xlsx' in r['Content-Disposition']
+    wb = load_workbook(BytesIO(r.content))
+    days, drills, months = wb.worksheets
+    assert days['C4'].value == 'MD-3' and days['K4'].value.startswith('Разминка') and days['L4'].value == 25 and days['D5'].value == 'Выходной'
+    assert [drills.cell(row=i, column=4).value for i in range(2, 5)] == ['Рондо', 'Игра 8х8', 'Зал']
+    assert drills['M4'].value == 'без GPS'
+    assert months['A2'].value == '2026-08' and months['E2'].value == 1
+    assert coach.get(u(club, 'plans/export.xlsx?from=2026-08-01&to=2028-01-01')).status_code == 400

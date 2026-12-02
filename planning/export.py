@@ -54,13 +54,58 @@ T = {
         'bkinds': {'set_pieces': 'set pieces', 'warm_up': 'warm-up', 'cooldown': 'cool-down', 'tactical': 'tactics'},
     },
 }
+DAY_WIDTHS = [11, 5, 8, 14, 7, 16, 17, 14, 18, 34, 60, 9, 30, 26, 9, 15, 12, 10, 10, 10, 10, 11]
+DRILL_WIDTHS = [11, 8, 14, 30, 13, 12, 12, 7, 8, 8, 8, 7, 32, 8, 8, 8, 9]
+MONTH_WIDTHS = [12, 12, 15, 10, 10, 14]
+
+
+def _lines(value, width: float) -> int:
+    """How many lines a wrapped cell needs at a column width (Excel has no auto-height for files it did not write)."""
+    if value is None or value == '':
+        return 1
+    import textwrap
+    per = max(1, int(width * 1.05) - 2)
+    return sum(max(1, len(textwrap.wrap(seg, per, break_long_words=True))) for seg in str(value).split('\n'))
+
+
+def _fit(ws, head_row: int, widths: list[float], max_lines: int = 27):
+    """Column widths, wrapped text aligned to the top, a header that reads, and row heights that show everything."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    def word(c):                                                  # no word, in the header or a cell, breaks in the middle
+        head = max((len(x) for x in str(ws.cell(head_row, c).value or '').split()), default=0) * 1.2 + 3
+        body = max((len(x) for r in range(head_row + 1, ws.max_row + 1) for x in str(ws.cell(r, c).value or '').split()), default=0) + 2
+        return min(40, max(head, body))
+    widths = [max(wdt, word(c)) for c, wdt in enumerate(widths, start=1)]
+    for c, wdt in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(c)].width = wdt
+    fill = PatternFill('solid', fgColor='E8EEF4')
+    for cell in ws[head_row]:
+        cell.font = Font(bold=True)
+        cell.fill = fill
+        cell.alignment = Alignment(wrap_text=True, vertical='center', horizontal='center')
+    ws.row_dimensions[head_row].height = 15 * max(_lines(c.value, widths[i]) for i, c in enumerate(ws[head_row]) if i < len(widths)) + 4
+    for row in ws.iter_rows(min_row=head_row + 1, max_row=ws.max_row):
+        n = 1
+        for i, cell in enumerate(row):
+            if i >= len(widths):
+                break
+            cell.alignment = Alignment(wrap_text=True, vertical='top')
+            if isinstance(cell.value, str):
+                n = max(n, _lines(cell.value, widths[i]))
+        ws.row_dimensions[row[0].row].height = min(409, 15 * min(n, max_lines) + 3)
+    ws.page_setup.orientation = 'landscape'
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_title_rows = f'{head_row}:{head_row}'
+    ws.auto_filter.ref = f'A{head_row}:{get_column_letter(len(widths))}{ws.max_row}'
+
+
 WEEKDAYS = {'ru': 'пн вт ср чт пт сб вс'.split(), 'en': 'Mon Tue Wed Thu Fri Sat Sun'.split()}
 
 
 def workbook(team, start: date, end: date, with_fact: bool = True) -> bytes:
     from openpyxl import Workbook
-    from openpyxl.styles import Alignment
-
     lang = 'en' if (get_language() or 'ru').startswith('en') else 'ru'
     w = T[lang]
     plans = list(TrainingPlan.objects.filter(team=team, date__gte=start, date__lte=end).prefetch_related('blocks').order_by('date', 'start_time'))
@@ -100,21 +145,18 @@ def workbook(team, start: date, end: date, with_fact: bool = True) -> bytes:
         days = [r[:14] for r in days]
     ws = kit.sheet(wb, w['days'], head, days, first=True,
                    caption=w['title'].format(a=start.strftime('%d.%m.%Y'), b=end.strftime('%d.%m.%Y')) + f' · {team.club.name}', wide_col=11)
+    _fit(ws, 3, DAY_WIDTHS[:len(head)])
     for row in ws.iter_rows(min_row=4, max_row=ws.max_row):
         row[0].number_format = 'DD.MM.YYYY'
-        for c in (9, 10, 12):                                         # tasks, plan, notes wrap
-            if c < len(row):
-                row[c].alignment = Alignment(wrap_text=True, vertical='top')
-    for col, width in (('J', 30), ('K', 60), ('M', 30), ('N', 24)):
-        ws.column_dimensions[col].width = width
-    ws.freeze_panes = 'C4'
+    ws.freeze_panes = 'D4'
     ds = kit.sheet(wb, w['drills'], [w[k] for k in ('date', 'md', 'part', 'drill', 'bkind', 'fmt', 'area', 'series', 'rep', 'rest', 'bmin', 'hr',
                                                     'of', 'of_min', 'm_min', 'hsr_min', 'ad_min')], drills, wide_col=4)
+    _fit(ds, 1, DRILL_WIDTHS)
     for row in ds.iter_rows(min_row=2, max_row=ds.max_row):
         row[0].number_format = 'DD.MM.YYYY'
-    ds.column_dimensions['M'].width = 36
-    ds.freeze_panes = 'B2'
-    kit.sheet(wb, w['months'], [w['month'], w['trainings'], w['recovery'], w['matches'], w['rest_days'], w['pitch_min']],
+    ds.freeze_panes = 'E2'
+    ms = kit.sheet(wb, w['months'], [w['month'], w['trainings'], w['recovery'], w['matches'], w['rest_days'], w['pitch_min']],
               [[k, int(v['training']), int(v['recovery']), int(v['match']), int(v['rest']), round(v['pitch'])] for k, v in sorted(months.items())],
               wide_col=1)
+    _fit(ms, 1, MONTH_WIDTHS)
     return kit.xlsx_bytes(wb)

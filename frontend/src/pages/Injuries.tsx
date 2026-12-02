@@ -39,6 +39,8 @@ export default function Injuries() {
   );
   return (
     <>
+      <header className="top"><span>{t('nav_injuries')}</span></header>
+      <div className="page">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1>{t('inj_title')}</h1>
         <div className="row">
@@ -114,6 +116,7 @@ export default function Injuries() {
       </section>
       {open && <InjuryDialog injury={open === 'new' ? null : open}
         players={(squad.data?.players || []).map((p) => ({ id: p.player_id, name: p.name }))} onClose={(saved) => { setOpen(null); if (saved) reload(); }} />}
+      </div>
     </>
   );
 }

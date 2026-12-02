@@ -23,6 +23,44 @@ async function call<T>(token: string, path: string, body?: unknown): Promise<T> 
   return d as T;
 }
 
+interface Device { provider: 'whoop' | 'oura'; configured: boolean; connected: boolean; last_sync_at: string | null; needs_reconnect: boolean }
+
+/** Whoop / Oura: the player connects his own device; the consent happens on the provider's page. */
+function Devices({ token }: { token: string }) {
+  const [list, setList] = useState<Device[] | null>(null);
+  const [busy, setBusy] = useState('');
+  const load = () => call<{ devices: Device[] }>(token, 'wearables/').then((d) => setList(d.devices)).catch(() => setList([]));
+  useEffect(() => { load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offered = (list || []).filter((d) => d.configured || d.connected);
+  if (!offered.length) return null;
+  const connect = async (p: string) => {
+    setBusy(p);
+    try { const r = await call<{ url: string }>(token, `wearables/${p}/connect/`, {}); window.location.href = r.url; }
+    catch { setBusy(''); }
+  };
+  const disconnect = async (p: string) => {
+    if (!window.confirm(t('pa_dev_off_q'))) return;
+    setBusy(p); try { await call(token, `wearables/${p}/disconnect/`, {}); await load(); } finally { setBusy(''); }
+  };
+  return (
+    <section className="card">
+      <div className="head"><h2>{t('pa_devices')}</h2></div>
+      {offered.map((d) => (
+        <div key={d.provider} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--line-soft)', paddingTop: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <b style={{ fontWeight: 600 }}>{d.provider === 'whoop' ? 'Whoop' : 'Oura'}</b>
+            <span className="small muted">{d.connected ? (d.needs_reconnect ? t('pa_dev_reconnect') : d.last_sync_at ? t('pa_dev_synced', { d: day(d.last_sync_at.slice(0, 10)) }) : t('pa_dev_on')) : t('pa_dev_off')}</span>
+          </div>
+          {d.connected && !d.needs_reconnect
+            ? <button className="pill" disabled={!!busy} onClick={() => disconnect(d.provider)}>{t('pa_dev_disconnect')}</button>
+            : <button className="btn" disabled={!!busy} onClick={() => connect(d.provider)}>{t('pa_dev_connect')}</button>}
+        </div>
+      ))}
+      <p className="faint small" style={{ margin: 0 }}>{t('pa_dev_hint')}</p>
+    </section>
+  );
+}
+
 /** "Add to Home Screen" should reopen this player's page, not the staff app. */
 function useInstallable(token: string, name: string | undefined) {
   useEffect(() => {
@@ -128,6 +166,7 @@ export default function PlayerApp() {
           ))}
         </section>
       )}
+      <Devices token={token} />
       <p className="faint small" style={{ textAlign: 'center', lineHeight: 1.5 }}>{t('pa_install')}</p>
     </div>
   );

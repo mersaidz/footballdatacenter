@@ -11,6 +11,28 @@ import { answerWord, SCORE_COLOR } from '../components/Checkin';
 import { AvailabilityActions, Episode, episodeNote } from '../components/Availability';
 import { Injury, InjuryHistory } from '../components/Injury';
 
+interface Night { date: string; provider: string; hrv_ms: number | null; rhr: number | null; recovery_score: number | null; sleep_minutes: number | null; sleep_score: number | null }
+function RecoveryCard({ r }: { r: Recovery }) {
+  const vals = r.days.map((d) => d.hrv_ms);
+  const max = Math.max(10, ...vals.filter((v): v is number => v != null)) * 1.15;
+  const b = r.baseline, l = r.latest;
+  return (
+    <section className="card">
+      <div className="head"><h2>{t('recovery')}</h2><span className="small muted">{l?.provider === 'oura' ? 'Oura' : 'Whoop'}</span></div>
+      <div className="row" style={{ gap: 18 }}>
+        <span><span className="small muted">HRV </span><b className="num">{l?.hrv_ms != null ? `${num(l.hrv_ms, 0)} ms` : '—'}</b></span>
+        <span><span className="small muted">{t('rec_rhr')} </span><b className="num">{l?.rhr ?? '—'}</b></span>
+        <span><span className="small muted">{t('rec_score')} </span><b className="num">{l?.recovery_score ?? '—'}</b></span>
+      </div>
+      <LineChart series={[{ values: vals, color: 'var(--accent)' }]} labels={r.days.map((d) => day(d.date))} max={max} height={140}
+        band={b ? [Math.max(0, b.hrv_mean - b.hrv_sd), b.hrv_mean + b.hrv_sd] : undefined} ariaLabel="HRV" />
+      <span className="small faint">{b ? t('rec_band', { n: b.nights }) : t('hrv_building')}</span>
+    </section>
+  );
+}
+
+interface Recovery { days: Night[]; latest: (Night & { hrv_flag: 'low' | 'normal' | 'high' | null; fresh: boolean }) | null; baseline: { hrv_mean: number; hrv_sd: number; nights: number } | null }
+
 interface History {
   player: { id: number; name: string; shirt_number: number | null; position: string; foot: string };
   days: { date: string; distance: number; hsr: number; md: string; is_match: boolean; session_id: number | null }[];
@@ -197,6 +219,7 @@ export default function PlayerProfile() {
   const q = useApi<History>(clubPath(`players/${id}/load-history/`), [id]);
   const status = useApi<SquadStatus>(clubPath('squad-status/'));
   const avail = useApi<{ results: Episode[] }>(clubPath(`availability/?player=${id}&current=true`), [id]);
+  const rec = useApi<Recovery>(clubPath(`players/${id}/recovery/`), [id]);
   const injuries = useApi<{ results: Injury[] }>(clubPath(`injuries/?player=${id}&page_size=200`), [id]);
   const [fb, setFb] = useState<Football | null | 'none'>(null);
   useEffect(() => {
@@ -207,6 +230,8 @@ export default function PlayerProfile() {
   const h = q.data;
   setThresholds(h?.thresholds);
   const p = h?.player;
+  const hrv = rec.data?.latest?.fresh && rec.data.latest.hrv_ms != null ? rec.data.latest : null;
+  const wsleep = rec.data?.latest?.fresh && rec.data.latest.sleep_minutes != null ? rec.data.latest : null;
   const sleep = w.data?.latest?.sleep_hours != null && w.data.latest.sleep_quality ? w.data.latest : null;
   const st = useMemo(() => status.data?.players.find((x) => String(x.player_id) === id), [status.data, id]);
   const loadReason = st?.reasons.find((r) => !r.code.startsWith('wellness_'));
@@ -236,8 +261,13 @@ export default function PlayerProfile() {
               <div className="grid" style={{ '--min': '130px', flex: '1 1 440px' } as React.CSSProperties}>
                 <Signal label={t('tab_load')} value={num(st?.acwr_distance ?? last(h.acwr_distance), 2)} note={loadReason ? reasonText(loadReason) : t('in_range')}
                   color={st ? LEVEL[st.level].color : acwrColor(last(h.acwr_distance))} src="OpenField" />
-                <Signal label={t('sig_hrv')} value="—" note={t('not_connected')} color="var(--faint)" src="Whoop / Oura" />
-                {sleep ? <Signal label={t('sig_sleep')} value={`${num(sleep.sleep_hours, 1)} ${t('hours_short')}`} note={answerWord('sleep_quality', sleep.sleep_quality!)}
+                {hrv ? <Signal label={t('sig_hrv')} value={`${num(hrv.hrv_ms, 0)} ms`}
+                    note={rec.data?.baseline ? t(`hrv_${hrv.hrv_flag || 'normal'}` as never, { m: num(rec.data.baseline.hrv_mean, 0) }) : t('hrv_building')}
+                    color={hrv.hrv_flag === 'low' ? 'var(--amber)' : 'var(--green)'} src={`${hrv.provider === 'oura' ? 'Oura' : 'Whoop'} · ${day(hrv.date)}`} />
+                  : <Signal label={t('sig_hrv')} value="—" note={rec.data ? t('hrv_no_device') : t('not_connected')} color="var(--faint)" src="Whoop / Oura" />}
+                {wsleep ? <Signal label={t('sig_sleep')} value={`${num(wsleep.sleep_minutes! / 60, 1)} ${t('hours_short')}`}
+                    note={wsleep.sleep_score != null ? t('sleep_score_n', { n: wsleep.sleep_score }) : ''} color="var(--green)" src={wsleep.provider === 'oura' ? 'Oura' : 'Whoop'} />
+                  : sleep ? <Signal label={t('sig_sleep')} value={`${num(sleep.sleep_hours, 1)} ${t('hours_short')}`} note={answerWord('sleep_quality', sleep.sleep_quality!)}
                     color={SCORE_COLOR[sleep.sleep_quality!]} src={t('checkin')} />
                   : <Signal label={t('sig_sleep')} value="—" note={t('not_connected')} color="var(--faint)" src="Whoop / Oura" />}
                 <Signal label={t('sig_avail')} value={open ? t(open.status === 'modified' ? 'st_modified' : 'st_unavailable') : t('available')}
@@ -273,7 +303,7 @@ export default function PlayerProfile() {
                   </div>
                 </section>
                 {w.data ? <CheckinCard w={w.data} player={{ id: p.id, name: p.name }} onSaved={() => { w.reload(); status.reload(); }} /> : <Pending title={t('checkin')} text={t('loading')} />}
-                <Pending title={t('recovery')} text={t('recovery_soon')} />
+                {rec.data?.days.length ? <RecoveryCard r={rec.data} /> : <Pending title={t('recovery')} text={t('recovery_soon')} />}
               </div>
               <div className="grid" style={{ '--min': '440px' } as React.CSSProperties}>
                 {h.match_log[0] ? <LastMatchPhysical sessionId={h.match_log[0].session_id} playerId={p.id} /> : <section className="card muted">{t('no_match_data')}</section>}
@@ -327,7 +357,7 @@ export default function PlayerProfile() {
             {tab === 'football' && (football ? <FootballTab f={football} /> : <div className="card muted">{fb === 'none' ? t('fb_none') : t('loading')}</div>)}
             {tab === 'wellness' && <>
               <PlayerWellnessTab player={{ id: p.id, name: p.name }} />
-              <Pending title={t('recovery')} text={t('recovery_soon')} /></>}
+              {rec.data?.days.length ? <RecoveryCard r={rec.data} /> : <Pending title={t('recovery')} text={t('recovery_soon')} />}</>}
           </>}
         </State>
       </div>

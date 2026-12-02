@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'wellness',
     'planning',
     'medical',
+    'wearables',
     'api',
 ]
 
@@ -174,3 +175,12 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
     'root': {'handlers': ['console'], 'level': os.getenv('LOG_LEVEL', 'INFO')},
 }
+
+
+# Wearables (OAuth apps registered by the club / platform). Empty = the device is not offered to players.
+WHOOP_CLIENT_ID = os.getenv('WHOOP_CLIENT_ID', '')
+WHOOP_CLIENT_SECRET = os.getenv('WHOOP_CLIENT_SECRET', '')
+WHOOP_REDIRECT_URI = os.getenv('WHOOP_REDIRECT_URI', '')
+OURA_CLIENT_ID = os.getenv('OURA_CLIENT_ID', '')
+OURA_CLIENT_SECRET = os.getenv('OURA_CLIENT_SECRET', '')
+OURA_REDIRECT_URI = os.getenv('OURA_REDIRECT_URI', '')

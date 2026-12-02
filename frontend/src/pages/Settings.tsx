@@ -36,6 +36,7 @@ export default function Settings({ role }: { role: string }) {
         </section>
         {canManage && <ThresholdsCard />}
         {canManage && <LogoCard />}
+        <WearablesCard />
         <section className="card">
           <h2>{t('profile')}</h2>
           <State loading={me.loading} error={me.error}>
@@ -258,6 +259,38 @@ function ThresholdsCard() {
         {!!d?.changed.length && <button className="pill" onClick={() => save({}, {})}>{t('th_reset')}</button>}
         {saved && <span className="small" style={{ color: 'var(--green)' }}>{t('saved')}</span>}
       </div>
+    </section>
+  );
+}
+
+interface WConn { player_id: number; player: string; provider: string; connected: boolean; last_sync_at: string | null; needs_reconnect: boolean; error: string }
+
+/** Whoop / Oura: who connected, when the last nights came in, and "fetch now". S&C and medical staff only. */
+function WearablesCard() {
+  const q = useApi<{ configured: Record<string, boolean>; connections: WConn[] }>(clubPath('wearables/'));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (!q.data) return null;                    // 403 for roles that do not see health data
+  const sync = async () => {
+    setBusy(true); setMsg('');
+    try { const r = await api<{ connections: number; rows: number; errors: number }>(clubPath('wearables/sync/'), { method: 'POST', body: '{}' });
+      setMsg(t('wb_synced', { n: r.rows, e: r.errors })); q.reload(); }
+    finally { setBusy(false); }
+  };
+  const anyKeys = Object.values(q.data.configured).some(Boolean);
+  return (
+    <section className="card">
+      <div className="head"><h2>{t('wb_title')}</h2>
+        {q.data.connections.length > 0 && <button className="pill" disabled={busy} onClick={sync}>{t('wb_sync')}</button>}</div>
+      <span className="small muted">{anyKeys ? t('wb_how') : t('wb_no_keys')}</span>
+      {msg && <span className="small" role="status">{msg}</span>}
+      {q.data.connections.length > 0 && (
+        <div className="scroll"><table><thead><tr><th>{t('player')}</th><th>{t('wb_device')}</th><th>{t('wb_last')}</th><th /></tr></thead>
+          <tbody>{q.data.connections.map((c) => (
+            <tr key={`${c.player_id}${c.provider}`}><td>{c.player}</td><td>{c.provider === 'oura' ? 'Oura' : 'Whoop'}</td>
+              <td>{c.last_sync_at ? new Date(c.last_sync_at).toLocaleString() : '—'}</td>
+              <td className="small" style={{ color: c.error ? 'var(--amber)' : undefined }}>{c.needs_reconnect ? t('wb_reconnect') : c.error || ''}</td></tr>))}</tbody></table></div>
+      )}
     </section>
   );
 }

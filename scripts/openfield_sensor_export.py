@@ -22,6 +22,7 @@ import argparse
 import csv
 import json
 import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -55,9 +56,18 @@ def env() -> dict:
     return out
 
 
+def ssl_context() -> ssl.SSLContext:
+    """Python from python.org on macOS ships without root certificates: use certifi's (installed with requests)."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 class Api:
     def __init__(self, token: str, region: str):
-        self.base, self.token = HOSTS[region], token
+        self.base, self.token, self.ctx = HOSTS[region], token, ssl_context()
 
     def __call__(self, method: str, path: str, params: dict | None = None, body: dict | None = None):
         url = self.base + path + ('?' + urllib.parse.urlencode(params) if params else '')
@@ -67,7 +77,7 @@ class Api:
             req = urllib.request.Request(url, data=data, method=method, headers={
                 'Authorization': f'Bearer {self.token}', 'Accept': 'application/json', 'Content-Type': 'application/json'})
             try:
-                with urllib.request.urlopen(req, timeout=180) as r:
+                with urllib.request.urlopen(req, timeout=180, context=self.ctx) as r:
                     raw = r.read()
                     return json.loads(raw) if raw else None
             except urllib.error.HTTPError as e:
@@ -77,6 +87,9 @@ class Api:
                 detail = e.read()[:300].decode('utf-8', 'replace').replace(self.token, '<token>')
                 sys.exit(f'{method} {path} → HTTP {e.code}: {detail}')
             except urllib.error.URLError as e:
+                if isinstance(e.reason, ssl.SSLError):
+                    sys.exit(f'{method} {path}: {e.reason}. Run it from the project venv (it has certifi): '
+                             f'.venv/bin/python scripts/openfield_sensor_export.py …')
                 time.sleep(2 ** attempt)
                 last = e
         sys.exit(f'{method} {path} failed ({last})')

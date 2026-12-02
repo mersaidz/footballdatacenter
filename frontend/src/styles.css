@@ -143,3 +143,14 @@ table.dense .gauge { width: 44px; }
 .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.card.plan-day { font: inherit; color: inherit; background: var(--card); }
 button.card.plan-day:hover { border-color: rgba(var(--fg-rgb),0.3); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-head { padding: 0 6px 2px; text-transform: capitalize; }
+.cal-day { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 104px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); min-width: 0; }
+.cal-day:hover { border-color: rgba(var(--fg-rgb),0.3); }
+.cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cal-day[aria-pressed="true"] { border-color: var(--accent); }
+.cal-day.out { opacity: 0.45; }
+.cal-day.today { box-shadow: inset 0 0 0 1px var(--accent); }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 700px) { .cal-day { min-height: 64px; padding: 5px; } .cal-day .small { display: none; } }

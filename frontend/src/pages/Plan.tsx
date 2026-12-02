@@ -38,15 +38,17 @@ const monday = (s: string) => { const d = new Date(`${s}T12:00:00`); d.setDate(d
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + n); return iso(d); };
 
 export default function Plan() {
-  const [tab, setTab] = useState<'week' | 'season' | 'library'>('week');
+  const [tab, setTab] = useState<'week' | 'month' | 'season' | 'library'>(() => { try { return (localStorage.getItem('fdc.plan.view') as 'week' | 'month') || 'week'; } catch { return 'week'; } });
+  const pick = (v: typeof tab) => { setTab(v); try { if (v === 'week' || v === 'month') localStorage.setItem('fdc.plan.view', v); } catch { /* private mode */ } };
   return (
     <>
       <header className="top"><span>{t('nav_plan')}</span><span className="grow" />
-        <Seg label={t('nav_plan')} value={tab} onChange={setTab}
-          options={[{ value: 'week', label: t('pl_week') }, { value: 'season', label: t('pl_season') }, { value: 'library', label: t('pl_library') }]} />
+        <Seg label={t('nav_plan')} value={tab} onChange={pick}
+          options={[{ value: 'week', label: t('pl_week') }, { value: 'month', label: t('pl_month_view') }, { value: 'season', label: t('pl_season') }, { value: 'library', label: t('pl_library') }]} />
       </header>
       <div className="page">
         {tab === 'week' && <WeekView />}
+        {tab === 'month' && <MonthView />}
         {tab === 'season' && <SeasonView />}
         {tab === 'library' && <LibraryView />}
       </div>
@@ -106,6 +108,91 @@ function WeekView() {
                     </span>
                   </>
                 ) : <span className="small faint">{q.data?.can_edit ? `+ ${t('pl_add')}` : t('pl_empty')}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {sel && <Editor key={sel + (byDate.get(sel)?.id ?? 'new')} date={sel} plan={byDate.get(sel)} canEdit={!!q.data?.can_edit}
+          onSaved={() => q.reload()} onDeleted={() => { setSel(null); q.reload(); }} />}
+      </State>
+    </>
+  );
+}
+
+const firstOfMonth = (s: string) => `${s.slice(0, 7)}-01`;
+const addMonths = (s: string, n: number) => { const d = new Date(`${s.slice(0, 7)}-01T12:00:00`); d.setMonth(d.getMonth() + n); return iso(d); };
+
+/** A month as a calendar: to look back at what the team did (July: click the 7th, the 15th…). */
+function MonthView() {
+  const [month, setMonth] = useState(() => firstOfMonth(iso(new Date())));
+  const [sel, setSel] = useState<string | null>(null);
+  const gridStart = monday(month);
+  const last = addDays(addMonths(month, 1), -1);
+  const gridEnd = addDays(monday(last), 6);
+  const weeks = Math.round((new Date(`${gridEnd}T12:00:00`).getTime() - new Date(`${gridStart}T12:00:00`).getTime()) / 86400000 + 1) / 7;
+  const q = useApi<Week>(clubPath(`plans/?from=${gridStart}&to=${gridEnd}`), [gridStart, gridEnd]);
+  const sessions = useApi<{ date: string; md: string; type: string; name: string }[]>(clubPath(`sessions/?from=${gridStart}&to=${gridEnd}`), [gridStart, gridEnd]);
+  const byDate = new Map((q.data?.plans || []).map((p) => [p.date, p]));
+  const recorded = new Map<string, { md: string; match: boolean; n: number }>();
+  (sessions.data || []).forEach((x) => {
+    const r = recorded.get(x.date) || { md: '', match: false, n: 0 };
+    recorded.set(x.date, { md: r.md || x.md, match: r.match || x.type === 'match', n: r.n + 1 });
+  });
+  useEffect(() => setSel(null), [month]);
+  const today = iso(new Date());
+  const year = Number(month.slice(0, 4));
+  const monthNames = Array.from({ length: 12 }, (_, i) => day(`2026-${String(i + 1).padStart(2, '0')}-15`, { month: 'long' }));
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h1 style={{ textTransform: 'capitalize' }}>{monthNames[Number(month.slice(5, 7)) - 1]} {year}</h1>
+        <div className="row">
+          <button className="pill" onClick={() => setMonth(addMonths(month, -1))} aria-label={t('previous')}><Icon d={ICONS.left} /></button>
+          <select className="input" aria-label={t('pl_month')} value={month.slice(5, 7)} onChange={(e) => setMonth(`${year}-${e.target.value}-01`)}>
+            {monthNames.map((n, i) => <option key={i} value={String(i + 1).padStart(2, '0')}>{n}</option>)}</select>
+          <select className="input" aria-label={t('pl_year')} value={year} onChange={(e) => setMonth(`${e.target.value}-${month.slice(5, 7)}-01`)}>
+            {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 4 + i).map((y) => <option key={y} value={y}>{y}</option>)}</select>
+          <button className="pill" onClick={() => setMonth(addMonths(month, 1))} aria-label={t('next')}><Icon d={ICONS.right} /></button>
+          <button className="pill" onClick={() => setMonth(firstOfMonth(today))}>{t('pl_this_month')}</button>
+        </div>
+      </div>
+      <div className="row small muted" style={{ gap: 14 }}>
+        {(['training', 'recovery', 'match', 'rest'] as Kind[]).map((k) => <span key={k} className="row" style={{ gap: 6 }}><span className="dot" style={{ background: KIND_COLOR[k] }} />{t(`pk_${k}` as never)}</span>)}
+        <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: 'transparent', border: '1px dashed var(--muted)' }} />{t('pl_only_recorded')}</span>
+      </div>
+      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+        <div className="cal">
+          {Array.from({ length: 7 }, (_, i) => <div key={i} className="cal-head small muted">{weekday(addDays(gridStart, i))}</div>)}
+          {Array.from({ length: weeks * 7 }, (_, i) => {
+            const d = addDays(gridStart, i);
+            const p = byDate.get(d);
+            const r = recorded.get(d);
+            const out = d.slice(0, 7) !== month.slice(0, 7);
+            const kind: Kind | null = p ? p.kind : r ? (r.match ? 'match' : null) : null;
+            return (
+              <button key={d} type="button" className={`cal-day${out ? ' out' : ''}${d === today ? ' today' : ''}`} aria-pressed={sel === d}
+                onClick={() => setSel(sel === d ? null : d)} aria-label={day(d, { day: 'numeric', month: 'long' })}>
+                <span className="row" style={{ justifyContent: 'space-between', width: '100%', flexWrap: 'nowrap' }}>
+                  <b className="num" style={{ fontWeight: 600 }}>{Number(d.slice(8))}</b>
+                  {(p?.md_code || r?.md) && <span className="tag" style={{ background: 'rgba(var(--fg-rgb),0.08)' }}>{p?.md_code || r?.md}</span>}
+                </span>
+                {p ? (() => {
+                  // the main part says what the day was; the warm-up doesn't
+                  const main = p.blocks.filter((b) => b.part === 'main');
+                  const head = main.length ? main : p.blocks;
+                  return <>
+                    <span className="row small" style={{ gap: 5, flexWrap: 'nowrap' }}><span className="dot" style={{ background: KIND_COLOR[p.kind] }} />
+                      <span className="ellipsis">{head[0]?.title || p.focus || t(`pk_${p.kind}` as never)}</span></span>
+                    {head.length > 1 && <span className="small faint ellipsis">{head.slice(1, 3).map((b) => b.title).join(', ')}{head.length > 3 ? '…' : ''}</span>}
+                    <span className="row small" style={{ marginTop: 'auto', gap: 6, flexWrap: 'nowrap' }}>
+                      {p.planned_minutes ? <span className="muted">{p.planned_minutes}′</span> : null}
+                      {(p.session_id || r) && <span className="dot" title={t('pl_fact')} style={{ background: 'var(--green)', marginLeft: 'auto' }} />}
+                    </span>
+                  </>;
+                })() : r ? (
+                  <span className="row small muted" style={{ gap: 5 }}><span className="dot" style={{ background: kind ? KIND_COLOR[kind] : 'transparent', border: kind ? undefined : '1px dashed var(--muted)' }} />
+                    {r.match ? t('pk_match') : t('pl_recorded_n', { n: r.n })}</span>
+                ) : null}
               </button>
             );
           })}

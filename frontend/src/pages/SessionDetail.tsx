@@ -8,8 +8,8 @@ import { CAT_COLOR, Icon, ICONS, Seg, State } from '../components/ui';
 import { TypeBadge } from './Sessions';
 
 const PART: Record<string, [string, string, string]> = {
-  full: ['part_full', 'var(--teal-text)', 'rgba(0,159,180,0.16)'], partial: ['part_partial', 'var(--text-2)', 'rgba(var(--fg-rgb),0.08)'],
-  alternate: ['part_alternate', 'var(--accent-text)', 'rgba(255,122,69,0.14)'],
+  full: ['part_full', 'var(--text)', 'rgba(var(--fg-rgb),0.08)'], partial: ['part_partial', 'var(--text-2)', 'rgba(var(--fg-rgb),0.08)'],
+  alternate: ['part_alternate', 'var(--text-2)', 'transparent'],
 };
 
 export default function SessionDetail() {

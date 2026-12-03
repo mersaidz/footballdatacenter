@@ -62,7 +62,7 @@ export default function Today() {
         <div>
           <h1>{t('today_title')}</h1>
           {s?.last_match && <p className="muted" style={{ margin: '6px 0 0' }}>
-            {s.days_since_match === 1 ? t('day_after') : `${s.days_since_match} ${t('days_after')}`}: <Link to={`/sessions/${s.last_match.session_id}`} style={{ color: 'var(--accent-text)' }}>{s.last_match.name}</Link> · {day(s.last_match.date)}
+            {s.days_since_match === 1 ? t('day_after') : `${s.days_since_match} ${t('days_after')}`}: <Link to={`/sessions/${s.last_match.session_id}`} className="ulink">{s.last_match.name}</Link> · {day(s.last_match.date)}
           </p>}
         </div>
         <State loading={q.loading && !s} error={q.error} onRetry={q.reload}>
@@ -84,8 +84,8 @@ export default function Today() {
             <section className="card">
               <div className="head"><h2>{t('md1_groups')}</h2><span className="small muted">{t('md1_hint', { m: s.last_match!.name })}</span></div>
               <div className="grid" style={{ '--min': '240px' } as React.CSSProperties}>
-                {[[t('recovery_group'), t('played60'), (m: number) => m >= threshold('md1_minutes'), 'rgba(95,208,224,0.16)', 'var(--teal-text)'],
-                  [t('topup_group'), t('under60'), (m: number) => m < threshold('md1_minutes'), 'rgba(255,122,69,0.14)', 'var(--accent-text)']].map(([title, hint, fn, bg, fg]) => {
+                {[[t('recovery_group'), t('played60'), (m: number) => m >= threshold('md1_minutes'), 'rgba(var(--fg-rgb),0.08)', 'var(--text)'],
+                  [t('topup_group'), t('under60'), (m: number) => m < threshold('md1_minutes'), 'rgba(var(--fg-rgb),0.08)', 'var(--text)']].map(([title, hint, fn, bg, fg]) => {
                   const ps = training.filter((p) => !p.is_gk && (fn as (m: number) => boolean)(p.last_match_minutes)).sort((a, b) => (a.shirt_number || 99) - (b.shirt_number || 99));
                   return (
                     <div key={title as string} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -104,7 +104,7 @@ export default function Today() {
           <section className="card flush">
             <div className="head"><h2>{t('nav_players')}</h2>
               <span className="row small muted" style={{ gap: 14 }}>
-                {s?.wellness && <Link to="/wellness" style={{ color: 'var(--accent-text)' }}>{t('wl_answered', { a: s.wellness.answered, n: s.wellness.squad })}</Link>}
+                {s?.wellness && <Link to="/wellness" className="ulink">{t('wl_answered', { a: s.wellness.answered, n: s.wellness.squad })}</Link>}
                 <InfoTip label={t('how_counted')} text={t('status_rules') + t('accdec_rules') + t('gk_rules')} align="right" /></span></div>
             <div className="scroll">
               <table className="dense">

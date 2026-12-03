@@ -35,7 +35,7 @@ export function FeelBadge({ a, compact }: { a: Answer | null; compact?: boolean 
   );
 }
 
-const ScoreCell = ({ v }: { v?: number }) => (v ? <span className="score" style={{ color: scoreText(v), background: `${SCORE_COLOR[v]}1f` }}>{v}</span> : <span className="faint">—</span>);
+const ScoreCell = ({ v }: { v?: number }) => (v ? <span className="score" style={{ color: scoreText(v), background: v <= 2 ? `color-mix(in srgb, ${SCORE_COLOR[v]} 14%, transparent)` : 'rgba(var(--fg-rgb),0.06)' }}>{v}</span> : <span className="faint">—</span>);
 
 /** Modal: staff fill in the questionnaire (and RPE) after talking to the player. */
 export function EntryDialog({ player, date, initial, onClose }:

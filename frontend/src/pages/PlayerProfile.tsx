@@ -176,7 +176,7 @@ function LatestOnTheBall({ f }: { f: Football }) {
     <section className="card">
       <div className="head"><div><h2>{t('latest_ball')}</h2>
         <span className="small muted">{day(m.date, { day: '2-digit', month: '2-digit', year: '2-digit' })} · {m.home ? t('home') : t('away')}: {m.opponent} · {m.score} ({m.result})</span></div>
-        <span className="small" style={{ border: '1px dashed rgba(var(--fg-rgb),0.28)', borderRadius: 999, padding: '3px 9px', color: 'var(--muted)' }}>IMPECT{f.demo_link ? ' · demo' : ''}</span></div>
+        <span className="small" style={{ border: '1px dashed rgba(var(--fg-rgb),0.28)', borderRadius: 6, padding: '3px 9px', color: 'var(--muted)' }}>IMPECT{f.demo_link ? ' · demo' : ''}</span></div>
       <div className="row" style={{ alignItems: 'flex-start', gap: 16 }}>
         <div style={{ flex: '1 1 280px' }}><Pitch shots={shots} carries={carries} avg={f.average_position} arrows label={t('latest_ball')} /></div>
         <div className="grid" style={{ '--min': '120px', flex: '1 1 200px' } as React.CSSProperties}>
@@ -197,7 +197,7 @@ function FootballTab({ f }: { f: Football }) {
           <span className="small muted">{f.competition} {f.season} · {t('fb_minutes', { m: num(f.minutes), n: f.matches })}</span></div>
         {f.groups.filter((g) => !(f.main_position === 'GOALKEEPER' && g.key === 'attacking')).map((g) => (
           <div key={g.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span className="small" style={{ color: GROUP_COLOR[g.key], fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{g.label}</span>
+            <span className="small" style={{ color: GROUP_COLOR[g.key], fontWeight: 500 }}>{g.label}</span>
             {g.kpis.map((k) => (
               <div key={k.kpi} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px,1.4fr) 64px minmax(80px,2fr) 28px', gap: 10, alignItems: 'center' }}>
                 <span style={{ color: 'var(--text-2)' }}>{k.label}</span>
@@ -273,13 +273,13 @@ export default function PlayerProfile() {
           {h && p && <>
             <section className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'center', background: 'linear-gradient(180deg,var(--raised),var(--card))' }}>
               <div style={{ display: 'flex', gap: 18, alignItems: 'center', flex: '1 1 340px' }}>
-                <div className="hero-num"><b>{p.shirt_number ?? '—'}</b><span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{p.position || ''}</span></div>
+                <div className="hero-num"><b>{p.shirt_number ?? '—'}</b><span className="small muted" style={{ fontWeight: 500 }}>{p.position || ''}</span></div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <h1 style={{ fontSize: 28 }}>{p.name}</h1>
                   <span className="row" style={{ gap: 8 }}>
                     {st && <span className="badge" style={{ color: LEVEL[st.level].color, background: LEVEL[st.level].bg }}><span className="dot" style={{ background: LEVEL[st.level].color, width: 7, height: 7 }} />{t(`lvl_${st.level}`)}</span>}
-                    <span className="small" style={{ border: '1px solid var(--line)', borderRadius: 999, padding: '3px 10px' }}>{posLabel(p.position)}</span>
-                    {p.foot && <span className="small" style={{ border: '1px solid var(--line)', borderRadius: 999, padding: '3px 10px' }}>{t(`foot_${p.foot}` as never)}</span>}
+                    <span className="small" style={{ border: '1px solid var(--line)', borderRadius: 6, padding: '3px 10px' }}>{posLabel(p.position)}</span>
+                    {p.foot && <span className="small" style={{ border: '1px solid var(--line)', borderRadius: 6, padding: '3px 10px' }}>{t(`foot_${p.foot}` as never)}</span>}
                   </span>
                   <span className="small muted">{h.totals.sessions} {t('sessions_n').toLowerCase()} · {h.totals.matches} {t('matches_n').toLowerCase()} · {h.totals.match_minutes} {t('minutes_short')} · {t('top_speed').toLowerCase()} {num(h.totals.top_speed, 1)} km/h</span>
                 </div>
@@ -311,7 +311,7 @@ export default function PlayerProfile() {
               <div className="grid" style={{ '--min': '300px' } as React.CSSProperties}>
                 <section className="card">
                   <div className="head"><h2>{t('tab_load')}</h2><span className="small muted">{t('source_real')}</span></div>
-                  <div className="row" style={{ alignItems: 'baseline', gap: 10 }}><b className="num" style={{ fontSize: 36, fontWeight: 700, color: acwrColor(last(h.acwr_distance)) }}>{num(last(h.acwr_distance), 2)}</b><span className="muted">{st?.is_gk ? 'ACWR PlayerLoad' : t('col_acwr_d')}</span></div>
+                  <div className="row" style={{ alignItems: 'baseline', gap: 10 }}><b className="num" style={{ fontSize: 36, fontWeight: 600 }}>{num(last(h.acwr_distance), 2)}</b><span className="muted">{st?.is_gk ? 'ACWR PlayerLoad' : t('col_acwr_d')}</span></div>
                   <div style={{ position: 'relative', height: 8, borderRadius: 4, background: 'rgba(var(--fg-rgb),0.08)' }}>
                     <span style={{ position: 'absolute', left: '32%', width: '20%', top: 0, bottom: 0, background: 'rgba(74,222,128,0.25)' }} />
                     <span style={{ position: 'absolute', left: '60%', top: -3, bottom: -3, width: 2, background: 'rgba(248,113,113,0.7)' }} />

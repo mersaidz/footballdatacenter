@@ -195,7 +195,7 @@ function ThresholdsCard() {
                   <label htmlFor={`th-${k}`} style={{ minWidth: 0 }}>{t(`th_${k}` as never)}
                     <span className="small faint" style={{ display: 'block' }}>{t('th_default', { v: fmt(k, d.defaults[k]) })} · {fmt(k, lim.min)}–{fmt(k, lim.max)}</span></label>
                   <span className="row">
-                    {changed && <span className="small" style={{ color: 'var(--accent-text)' }}>{t('th_changed')}</span>}
+                    {changed && <span className="small muted">{t('th_changed')}</span>}
                     <input id={`th-${k}`} className="input num" type="number" style={{ width: 96, textAlign: 'right' }}
                       min={lim.min} max={lim.max} step={lim.step} value={val(k)}
                       onChange={(e) => { setSaved(false); setDraft({ ...(draft || {}), [k]: e.target.value }); }} />

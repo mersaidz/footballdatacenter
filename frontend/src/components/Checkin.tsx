@@ -13,7 +13,8 @@ export interface CheckinValues {
 }
 
 /** 1 = worst … 5 = best for every item. */
-export const SCORE_COLOR = ['', '#f87171', '#fb923c', '#fbbf24', '#a3e635', '#4ade80'];
+/** Bars of 1–5 answers: only the low ones (1, 2) carry colour, the rest stay neutral. */
+export const SCORE_COLOR = ['', 'var(--red)', 'var(--amber)', 'rgba(var(--fg-rgb),0.45)', 'rgba(var(--fg-rgb),0.45)', 'rgba(var(--fg-rgb),0.45)'];
 /** Text in score colour: bright on dark, darker on light (contrast). */
 export const scoreText = (v: number) => `var(--s${v})`;
 export const rpeText = (v: number) => scoreText(v <= 2 ? 5 : v <= 4 ? 4 : v <= 6 ? 3 : v <= 8 ? 2 : 1);
@@ -31,7 +32,7 @@ function Scale({ item, value, onChange, big }: { item: Item; value: number | nul
         {[1, 2, 3, 4, 5].map((v) => (
           <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={`${v} — ${answerWord(item, v)}`}
             onClick={() => onChange(v)} className={big ? 'big' : ''}
-            style={value === v ? { background: SCORE_COLOR[v], borderColor: SCORE_COLOR[v], color: 'var(--ink)' } : undefined}>{v}</button>
+            style={value === v ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--ink)' } : undefined}>{v}</button>
         ))}
       </div>
       <div className="scale-ends small faint"><span>{answerWord(item, 1)}</span><span>{answerWord(item, 5)}</span></div>

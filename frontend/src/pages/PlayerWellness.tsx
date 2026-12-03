@@ -38,7 +38,7 @@ export function CheckinCard({ w, player, onSaved }: { w: PlayerWellnessData; pla
       </div>
       {!a ? <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>{t('wl_no_data')}</p> : <>
         <div className="row" style={{ alignItems: 'baseline', gap: 12 }}>
-          <b className="num" style={{ fontSize: 36, fontWeight: 700 }}>{a.total}<span className="muted" style={{ fontSize: 16, fontWeight: 400 }}>/25</span></b>
+          <b className="num" style={{ fontSize: 36, fontWeight: 600 }}>{a.total}<span className="muted" style={{ fontSize: 16, fontWeight: 400 }}>/25</span></b>
           <FeelBadge a={a} />{a.normal != null && <span className="small muted">{t('wl_usual', { n: num(a.normal, 0) })}</span>}
         </div>
         {w.details && <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>

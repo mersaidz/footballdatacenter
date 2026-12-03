@@ -3,6 +3,7 @@ import { api, ApiError, auth, clubPath, MetricCol, MetricSetItem, useApi } from 
 import { num, setThresholds, t } from '../i18n';
 import { CAT_COLOR, State } from '../components/ui';
 import { LangSwitch, ThemeSwitch } from '../main';
+import { VenuesCard } from '../components/Zones';
 
 const MANAGERS = ['sports_scientist', 'analyst', 'club_admin'];
 
@@ -37,6 +38,7 @@ export default function Settings({ role }: { role: string }) {
         {canManage && <ThresholdsCard />}
         {canManage && <LogoCard />}
         <WearablesCard />
+        <VenuesCard canEdit={canManage} />
         <section className="card">
           <h2>{t('profile')}</h2>
           <State loading={me.loading} error={me.error}>

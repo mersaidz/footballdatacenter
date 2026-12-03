@@ -6,6 +6,7 @@ import { DEMO } from '../demo';
 import { day, getLang, num, t } from '../i18n';
 import { CAT_COLOR, Icon, ICONS, Seg, State } from '../components/ui';
 import { TypeBadge } from './Sessions';
+import { MatchZones } from '../components/Zones';
 
 const PART: Record<string, [string, string, string]> = {
   full: ['part_full', 'var(--text)', 'rgba(var(--fg-rgb),0.08)'], partial: ['part_partial', 'var(--text-2)', 'rgba(var(--fg-rgb),0.08)'],
@@ -144,6 +145,7 @@ export default function SessionDetail() {
                 </table>
               </div>
             </section>
+            {d.session.type === 'match' && !DEMO && <MatchZones sessionId={d.session.id} />}
           </>}
         </State>
       </div>

@@ -10,6 +10,7 @@ import PlayerWellnessTab, { CheckinCard, usePlayerWellness } from './PlayerWelln
 import { answerWord, SCORE_COLOR } from '../components/Checkin';
 import { AvailabilityActions, Episode, episodeNote } from '../components/Availability';
 import { Injury, InjuryHistory } from '../components/Injury';
+import { PlayerZonesCard } from '../components/Zones';
 
 interface Night { date: string; provider: string; hrv_ms: number | null; rhr: number | null; recovery_score: number | null; sleep_minutes: number | null; sleep_score: number | null }
 interface Heart { points: { date: string; md: string; match: boolean; ratio: number; hr_avg: number | null; hr_avg_pct: number | null }[];
@@ -341,6 +342,7 @@ export default function PlayerProfile() {
 
             {tab === 'load' && <>
               <HeartCard playerId={p.id} />
+              <PlayerZonesCard playerId={p.id} />
               <section className="card">
                 <div className="head"><h2>{t('acwr_chart')}</h2><span className="row small muted">
                   <span><span className="dot" style={{ background: '#5fd0e0' }} /> {t('m_dist')} {num(last(h.acwr_distance), 2)}</span>

@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'planning',
     'medical',
     'wearables',
+    'zones',
     'api',
 ]
 

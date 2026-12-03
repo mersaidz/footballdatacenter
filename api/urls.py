@@ -6,6 +6,7 @@ from director import api as director
 from medical import api as medical
 from planning import api as planning
 from wearables import api as wearables
+from zones import api as zones
 from wellness import api as wellness
 
 from . import views, views_app
@@ -48,6 +49,11 @@ urlpatterns = [
     path('clubs/<int:club_id>/plans/library/', planning.LibraryView.as_view(), name='plans_library'),
     path('clubs/<int:club_id>/wearables/', wearables.ClubWearablesView.as_view(), name='club_wearables'),
     path('clubs/<int:club_id>/director/', director.OverviewView.as_view(), name='director'),
+    path('clubs/<int:club_id>/venues/', zones.VenuesView.as_view(), name='venues'),
+    path('clubs/<int:club_id>/venues/<int:pk>/', zones.VenueView.as_view(), name='venue'),
+    path('clubs/<int:club_id>/sessions/<int:sid>/zones/', zones.SessionZonesView.as_view(), name='session_zones'),
+    path('clubs/<int:club_id>/players/<int:pk>/zones/', zones.PlayerZonesView.as_view(), name='player_zones'),
+    path('clubs/<int:club_id>/zones/export.xlsx', zones.ExportView.as_view(), name='zones_export'),
     path('clubs/<int:club_id>/reports/director.pdf', director.ReportView.as_view(), name='director_pdf'),
     path('clubs/<int:club_id>/wearables/sync/', wearables.ClubWearablesView.as_view(), name='club_wearables_sync'),
     path('clubs/<int:club_id>/players/<int:pk>/recovery/', wearables.PlayerRecoveryView.as_view(), name='player_recovery'),

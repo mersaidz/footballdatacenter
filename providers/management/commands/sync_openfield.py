@@ -41,6 +41,7 @@ class Command(BaseCommand):
         parser.add_argument('--region', help='eu / us / au (default from account or OPENFIELD_REGION)')
         parser.add_argument('--hsr-threshold', type=float,
                             help='km/h where OpenField Band 5 starts (saved for the club, e.g. 21)')
+        parser.add_argument('--no-zones', action='store_true', help="Don't count pitch zones of new matches")
         parser.add_argument('--sprint-threshold', type=float,
                             help='km/h where OpenField Band 6 starts (saved for the club, e.g. 24)')
 
@@ -105,5 +106,19 @@ class Command(BaseCommand):
                               f"sprint > {cfg.get('sprint_threshold_kmh', '?')} km/h")
         for err in summary.errors:
             self.stderr.write(self.style.ERROR(err))
+        if not opts.get('no_zones'):
+            # Pitch zones of matches not counted yet (needs a home venue in Settings → Venues).
+            from zones import services as zsvc
+            from zones.models import Venue
+            if Venue.objects.filter(club=club, is_home=True).exists():
+                for s in zsvc.pending_sessions(club, start.date() if hasattr(start, 'date') else start):
+                    try:
+                        mz = zsvc.compute_session(s)
+                        self.stdout.write(f'Pitch zones: {s.name} — {mz.players.count()} players'
+                                          f'{"" if mz.direction_checked else " (check the attacking direction)"}')
+                    except zsvc.ZonesError as e:
+                        self.stdout.write(f'Pitch zones: {s.name} skipped — {e}')
+            else:
+                self.stdout.write('Pitch zones: add the home venue in Settings → Venues to count them.')
         style = self.style.SUCCESS if not summary.errors else self.style.WARNING
         self.stdout.write(style(f'Done ({start:%Y-%m-%d} → {end:%Y-%m-%d}), {len(summary.errors)} errors'))

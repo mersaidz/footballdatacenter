@@ -59,7 +59,9 @@ export function InjuryDialog({ injury, player, players, onClose }:
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose(false);
     window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
-  const back = !!f.return_date;
+  // Closing the injury is its own step: while it is open the status and the expected return are what everyone reads.
+  const [closing, setClosing] = useState(!!injury?.return_date);
+  const back = closing && !!f.return_date;
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
     const body: Record<string, unknown> = { ...f, return_date: f.return_date || null, new_expected_return: f.new_expected_return || null };
@@ -103,15 +105,22 @@ export function InjuryDialog({ injury, player, players, onClose }:
         </div>
         <label className="q"><span>{t('av_diagnosis')}</span><input className="input" value={f.diagnosis} maxLength={300} onChange={(e) => set('diagnosis')(e.target.value)} /></label>
         <label className="q"><span>{t('av_notes')}</span><textarea className="input" rows={3} value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></label>
-        <div className="grid" style={{ '--min': '180px' } as React.CSSProperties}>
-          {!back && <label className="q"><span>{t('av_status')}</span>
+        {!closing && <div className="grid" style={{ '--min': '180px' } as React.CSSProperties}>
+          <label className="q"><span>{t('av_status')}</span>
             <select className="input" value={f.new_status} onChange={(e) => set('new_status')(e.target.value)}>
               <option value="unavailable">{t('lvl_out')}</option><option value="modified">{t('st_modified')}</option>
               {!injury && <option value="none">{t('inj_no_time_loss')}</option>}
-            </select></label>}
-          {!back && f.new_status !== 'none' && <label className="q"><span>{t('av_expected')}</span><input className="input" type="date" min={f.date} value={f.new_expected_return} onChange={(e) => set('new_expected_return')(e.target.value)} /></label>}
-          <label className="q"><span>{t('inj_return')}</span><input className="input" type="date" min={f.date} value={f.return_date} onChange={(e) => set('return_date')(e.target.value)} /></label>
-        </div>
+            </select></label>
+          {f.new_status !== 'none' && <label className="q"><span>{t('av_expected')}</span><input className="input" type="date" min={f.date} value={f.new_expected_return} onChange={(e) => set('new_expected_return')(e.target.value)} /></label>}
+        </div>}
+        <label className="row small" style={{ gap: 8 }}>
+          <input type="checkbox" checked={closing} onChange={(e) => { setClosing(e.target.checked); if (!e.target.checked) set('return_date')(''); }} />
+          {t('inj_closed_q')}
+        </label>
+        {closing && <div className="grid" style={{ '--min': '180px', alignItems: 'end' } as React.CSSProperties}>
+          <label className="q"><span>{t('inj_return')}</span><input className="input" type="date" required min={f.date} max={today()} value={f.return_date} onChange={(e) => set('return_date')(e.target.value)} /></label>
+          <span className="small muted">{t('inj_closed_hint')}</span>
+        </div>}
         {injury?.load_before && <LoadBeforeLine lb={injury.load_before} />}
         <p className="small muted" style={{ margin: 0 }}>{t('inj_visibility')}</p>
         <div className="row" style={{ justifyContent: 'space-between' }}>

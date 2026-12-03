@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from director import api as director
 from medical import api as medical
 from planning import api as planning
 from wearables import api as wearables
@@ -45,6 +46,8 @@ urlpatterns = [
     path('clubs/<int:club_id>/plans/season/', planning.SeasonView.as_view(), name='plans_season'),
     path('clubs/<int:club_id>/plans/library/', planning.LibraryView.as_view(), name='plans_library'),
     path('clubs/<int:club_id>/wearables/', wearables.ClubWearablesView.as_view(), name='club_wearables'),
+    path('clubs/<int:club_id>/director/', director.OverviewView.as_view(), name='director'),
+    path('clubs/<int:club_id>/reports/director.pdf', director.ReportView.as_view(), name='director_pdf'),
     path('clubs/<int:club_id>/wearables/sync/', wearables.ClubWearablesView.as_view(), name='club_wearables_sync'),
     path('clubs/<int:club_id>/players/<int:pk>/recovery/', wearables.PlayerRecoveryView.as_view(), name='player_recovery'),
     path('clubs/<int:club_id>/plans/export.xlsx', planning.ExportView.as_view(), name='plans_export'),

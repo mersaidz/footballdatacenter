@@ -160,3 +160,12 @@ def test_bench_does_not_widen_the_pitch(match):
         return stream(venue, segs)
     v, _ = svc.detect_venue(s, fetch=fetch)
     assert abs(v.geometry()['width'] - g['width']) < 3
+
+
+def test_rerun_with_old_duplicates(match):
+    s, venue, players = match
+    for _ in range(2):
+        Venue.objects.create(club=s.club, name=f'Pitch from data: {s.name}', **CORNERS)
+    v, _ = svc.detect_venue(s, fetch=fake_fetch(venue), streams={p.pk: svc._points(stream(venue, [(t, t + 1, 50 + (t % 40), 10 + (t % 50), 3.0)
+                                                                                         for t in range(0, 600, 2)])) for p in players})
+    assert Venue.objects.filter(name=f'Pitch from data: {s.name}').count() == 1

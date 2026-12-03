@@ -119,8 +119,15 @@ def detect_venue(session: TrainingSession, *, fetch=None, streams=None, progress
         raise ZonesError(_('Too little GPS data in the halves to find the pitch.'))
     corners = dict(bl_lat=found['bl'][0], bl_lon=found['bl'][1], br_lat=found['br'][0], br_lon=found['br'][1],
                    tl_lat=found['tl'][0], tl_lon=found['tl'][1])
-    v, _c = Venue.objects.update_or_create(club=session.club, name=_('Pitch from data: {name}').format(name=session.name)[:120],
-                                           defaults={**corners, 'is_home': False})
+    name = _('Pitch from data: {name}').format(name=session.name)[:120]
+    same = list(Venue.objects.filter(club=session.club, name=name).order_by('pk'))
+    v = same[0] if same else Venue(club=session.club, name=name, is_home=False)
+    for k, val in corners.items():
+        setattr(v, k, val)
+    v.save()
+    for dup in same[1:]:                                   # earlier runs may have left copies; matches move to the one kept
+        MatchZones.objects.filter(venue=dup).update(venue=v)
+        dup.delete()
     return v, streams
 
 

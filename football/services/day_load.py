@@ -175,6 +175,12 @@ def judge_day(team, day: date, md_code: str = '') -> dict | None:
         if x.training_session.session_type == 'match':
             per_player[x.player_id]['match_min'] += v['min']
 
+    # A small group on its own (early rehab, a late returner) with nobody from the main session: their own work, even
+    # when nobody marked them injured. A top-up shares players with the main session and stays part of the day.
+    main_ids = set().union(*(size[s.pk] for s in main)) if main else set()
+    separate = {pid for pid in per_player if main_ids and pid not in main_ids
+                and all(len(size[sid]) <= SMALL_GROUP and not size[sid] & main_ids for sid in {x.training_session_id for x in loads if x.player_id == pid})}
+
     judged, individual, keepers, played = [], [], [], []
     for pid, d in per_player.items():
         p = players[pid]
@@ -184,8 +190,8 @@ def judge_day(team, day: date, md_code: str = '') -> dict | None:
             keepers.append(row)
             continue
         ep = out_now.get(pid)
-        if (ep is not None and ep.status in ('unavailable', 'modified')) or tags[pid] <= {'alternate'}:
-            row['why'] = ep.status if ep is not None else 'alternate'
+        if (ep is not None and ep.status in ('unavailable', 'modified')) or tags[pid] <= {'alternate'} or (pid in separate and not is_match_day):
+            row['why'] = ep.status if ep is not None else 'alternate' if tags[pid] <= {'alternate'} else 'separate'
             individual.append(row)
             continue
         if is_match_day and d['match_min'] >= split:

@@ -263,3 +263,31 @@ def test_export_the_plan_to_excel(make_member, club, team):
     assert drills['M4'].value == 'без GPS'
     assert months['A2'].value == '2026-08' and months['E2'].value == 1
     assert coach.get(u(club, 'plans/export.xlsx?from=2026-08-01&to=2028-01-01')).status_code == 400
+
+
+def test_unmarked_rehab_group_before_the_main_session(make_member, club, team):
+    """Morning rehab for two nobody marked injured, the team an hour later, one plan: the plan is the team's session."""
+    from football.services.day_load import judge_day
+    squad = [Player.objects.create(club=club, full_name=f'P{i}', current_team=team, primary_position='CM') for i in range(10)]
+    def load(s, p, dist, mins):
+        PlayerLoad.objects.create(club=club, player=p, training_session=s, provider='of', duration_min=mins, total_distance_m=dist,
+                                  hsr_distance_m=dist // 30, sprint_distance_m=dist // 120, accelerations=20, decelerations=20)
+    m = TrainingSession.objects.create(club=club, team=team, start=DAY0, session_type='match', md_code='MD')
+    for p in squad:
+        load(m, p, 10000, 90)
+    day = DAY0 + timedelta(days=4)
+    rehab = TrainingSession.objects.create(club=club, team=team, start=day, end=day + timedelta(minutes=40), session_type='training')
+    for p in squad[:2]:
+        load(rehab, p, 2500, 40)
+    main = TrainingSession.objects.create(club=club, team=team, start=day + timedelta(hours=1, minutes=40),
+                                          end=day + timedelta(hours=3), session_type='training', md_code='MD-3')
+    for p in squad[2:]:
+        load(main, p, 6000, 80)
+    j = judge_day(team, day.date(), 'MD-3')
+    assert sorted(r['name'] for r in j['individual']) == ['P0', 'P1'] and j['individual'][0]['why'] == 'separate'
+    assert j['vs_match']['players'] == 8
+    _, coach = make_member(club, 'head_coach')
+    f = coach.post(u(club, 'plans/'), {'date': day.date().isoformat(), 'md_code': 'MD-3', 'text': 'Основная: игра 8х8 80 мин'},
+                   format='json').data['fact']
+    assert f['session']['id'] == main.pk and f['minutes'] == 80
+    assert coach.get(u(club, f'plans/?from={day.date()}&to={day.date()}')).status_code == 200

@@ -62,16 +62,24 @@ def _points(raw) -> list[tuple]:
     return pts
 
 
-def load_streams(session, activity: str, fetch) -> dict[int, list]:
-    """Every player's 10 Hz points of the activity: {player_id: [(t, v, lat, lon)]}."""
-    streams: dict[int, list] = {}
+PARALLEL = 4            # downloads at once: a match's 10 Hz is ~3 MB per player; OpenField allows ~1000 requests a window
+
+
+def load_streams(session, activity: str, fetch, progress: Callable[[int, int], None] | None = None) -> dict[int, list]:
+    """Every player's 10 Hz points of the activity: {player_id: [(t, v, lat, lon)]}, a few downloads in parallel."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     player_ids = set(PlayerLoad.objects.filter(training_session=session).values_list('player_id', flat=True))
-    for p in Player.objects.filter(pk__in=player_ids):
-        ath = _ext_id(session.club, p, ExternalIdentity.EntityType.PLAYER)
-        if ath:
-            pts = _points(fetch(activity, ath))
+    todo = [(p.pk, ath) for p in Player.objects.filter(pk__in=player_ids)
+            if (ath := _ext_id(session.club, p, ExternalIdentity.EntityType.PLAYER))]
+    streams: dict[int, list] = {}
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:              # only HTTP in the threads, no database
+        futures = {pool.submit(fetch, activity, ath): pid for pid, ath in todo}
+        for done, f in enumerate(as_completed(futures), start=1):
+            pts = _points(f.result())
             if pts:
-                streams[p.pk] = pts
+                streams[futures[f]] = pts
+            if progress:
+                progress(done, len(todo))
     return streams
 
 
@@ -82,13 +90,13 @@ def _halves(session):
     return [(p.start.timestamp(), p.end.timestamp()) for p in periods]
 
 
-def detect_venue(session: TrainingSession, *, fetch=None, streams=None) -> tuple[Venue, dict]:
+def detect_venue(session: TrainingSession, *, fetch=None, streams=None, progress=None) -> tuple[Venue, dict]:
     """A draft venue from where the players ran in the halves (saved, not home); the streams come back for reuse."""
     halves = _halves(session)
     activity = _ext_id(session.club, session, ExternalIdentity.EntityType.TRAINING_SESSION)
     if not activity:
         raise ZonesError(_('This session is not linked to an OpenField activity.'))
-    streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(session.club))
+    streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(session.club), progress)
     found = C.detect_pitch([(lat, lon) for pts in streams.values() for t, v, lat, lon in pts if C.half_of(t, halves)])
     if found is None:
         raise ZonesError(_('Too little GPS data in the halves to find the pitch.'))
@@ -99,7 +107,8 @@ def detect_venue(session: TrainingSession, *, fetch=None, streams=None) -> tuple
 
 
 def compute_session(session: TrainingSession, *, venue: Venue | None = None, attack: str | None = None,
-                    fetch: Callable[[str, str], list] | None = None, streams: dict | None = None) -> MatchZones:
+                    fetch: Callable[[str, str], list] | None = None, streams: dict | None = None,
+                    progress: Callable[[int, int], None] | None = None) -> MatchZones:
     club = session.club
     prev = MatchZones.objects.filter(training_session=session).select_related('venue').first()
     venue = venue or (prev and prev.venue) or Venue.objects.filter(club=club, is_home=True).first()
@@ -113,7 +122,7 @@ def compute_session(session: TrainingSession, *, venue: Venue | None = None, att
     bl = (venue.bl_lat, venue.bl_lon)
     gk = perf.goalkeepers(session.team)
     hsr, spr = thresholds(club)
-    streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(club))
+    streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(club), progress)
 
     # Which way did we attack? The kick-off line-up, then the goalkeeper, then the staff.
     kick = defaultdict(list)

@@ -90,6 +90,21 @@ def _halves(session):
     return [(p.start.timestamp(), p.end.timestamp()) for p in periods]
 
 
+def regulars(streams: dict[int, list], halves) -> dict[int, set[int]]:
+    """
+    Per half, the players on the pitch for (nearly) all of it: distance in the half at least 60 % of the most any
+    player ran. Substitutes on the bench or warming up behind the touchline would widen the pitch and blur the
+    kick-off line-up, so only these players' positions are used to find the pitch and the direction.
+    """
+    dist = {i: {} for i in range(1, len(halves) + 1)}
+    for pid, pts in streams.items():
+        for t, v, _lat, _lon in pts:
+            h = C.half_of(t, halves)
+            if h:
+                dist[h][pid] = dist[h].get(pid, 0) + max(0.0, v) * C.SAMPLE_S
+    return {h: {pid for pid, m in d.items() if d and m >= 0.6 * max(d.values())} for h, d in dist.items()}
+
+
 def detect_venue(session: TrainingSession, *, fetch=None, streams=None, progress=None) -> tuple[Venue, dict]:
     """A draft venue from where the players ran in the halves (saved, not home); the streams come back for reuse."""
     halves = _halves(session)
@@ -97,12 +112,15 @@ def detect_venue(session: TrainingSession, *, fetch=None, streams=None, progress
     if not activity:
         raise ZonesError(_('This session is not linked to an OpenField activity.'))
     streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(session.club), progress)
-    found = C.detect_pitch([(lat, lon) for pts in streams.values() for t, v, lat, lon in pts if C.half_of(t, halves)])
+    on = regulars(streams, halves)
+    found = C.detect_pitch([(lat, lon) for pid, pts in streams.items() for t, v, lat, lon in pts
+                            if (h := C.half_of(t, halves)) and pid in on.get(h, ())])
     if found is None:
         raise ZonesError(_('Too little GPS data in the halves to find the pitch.'))
-    v = Venue.objects.create(club=session.club, name=_('Pitch from data: {name}').format(name=session.name)[:120], is_home=False,
-                             bl_lat=found['bl'][0], bl_lon=found['bl'][1], br_lat=found['br'][0], br_lon=found['br'][1],
-                             tl_lat=found['tl'][0], tl_lon=found['tl'][1])
+    corners = dict(bl_lat=found['bl'][0], bl_lon=found['bl'][1], br_lat=found['br'][0], br_lon=found['br'][1],
+                   tl_lat=found['tl'][0], tl_lon=found['tl'][1])
+    v, _c = Venue.objects.update_or_create(club=session.club, name=_('Pitch from data: {name}').format(name=session.name)[:120],
+                                           defaults={**corners, 'is_home': False})
     return v, streams
 
 
@@ -127,12 +145,13 @@ def compute_session(session: TrainingSession, *, venue: Venue | None = None, att
     # Which way did we attack? The kick-off line-up, then the goalkeeper, then the staff.
     kick = defaultdict(list)
     gk_xs = []
+    on = regulars(streams, halves)
     for pid, pts in streams.items():
         for t, v, lat, lon in pts:
             if not lat and not lon:
                 continue
             for i, (a, _b) in enumerate(halves[:2], start=1):
-                if a <= t < a + C.KICKOFF_S:
+                if a <= t < a + C.KICKOFF_S and pid in on.get(i, ()):            # the bench is not in the line-up
                     kick[i].append(C.project(g, *bl, lat, lon)[0])
             if pid in gk and halves[0][0] <= t < halves[0][1]:
                 gk_xs.append(C.project(g, *bl, lat, lon)[0])

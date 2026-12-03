@@ -138,3 +138,25 @@ def test_pitch_found_from_the_players(match):
     assert abs(gd['length'] - g['length']) < 3 and abs(gd['width'] - g['width']) < 3 and abs(gd['angle'] - 90) < 1
     mz = svc.compute_session(s, venue=v, streams=streams)
     assert mz.venue == v and mz.attack_first in ('br', 'bl') and mz.direction_checked
+
+
+def test_bench_does_not_widen_the_pitch(match):
+    s, venue, players = match
+    import random
+    rnd = random.Random(2)
+    g = venue.geometry()
+
+    def fetch(activity, ath):
+        i = int(ath[3:])
+        segs = []
+        t = 0
+        while t < 595:
+            for h0 in (0, 700):
+                if i < 9:                                   # on the pitch all match
+                    segs.append((h0 + t, h0 + t + 0.5, rnd.uniform(0, g['length']), rnd.uniform(0, g['width']), 3.5))
+                else:                                       # substitutes warming up 8 m behind the touchline
+                    segs.append((h0 + t, h0 + t + 0.5, rnd.uniform(20, 80), -8, 1.0))
+            t += 3
+        return stream(venue, segs)
+    v, _ = svc.detect_venue(s, fetch=fetch)
+    assert abs(v.geometry()['width'] - g['width']) < 3

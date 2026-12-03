@@ -12,7 +12,7 @@ interface Block { part: string; text: string; title: string; kind: string; fmt: 
 interface FactBlock { title: string; part: string; planned_min: number | null; no_gps?: boolean;
   period: { id: number; name: string; minutes: number; players: number; m_min: number | null; hsr_min: number | null; ad_min: number | null } | null }
 interface Fact { session: { id: number; name: string; md: string }; minutes: number | null; planned_minutes: number | null;
-  team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; day: { team: { dist: number; hsr: number; ad: number; pl: number };
+  team: { dist: number; hsr: number; ad: number; pl: number; players: number } | null; day: { team: { dist: number; hsr: number; ad: number; pl: number } | null;
     vs_match: { matches: number; need: number; ready: boolean; pct: number | null; target: number | null; in: number; players: number; md: string;
       verdict: 'in' | 'mostly_in' | 'off' | null; own_refs: number;
       off_players: { name: string; n: number | null; line: string; off: [string, number | null, 'above' | 'below'][] }[];
@@ -236,7 +236,8 @@ function Editor({ date, plan, canEdit, onSaved, onDeleted }: { date: string; pla
   return (
     <section className="card" style={{ gap: 14 }}>
       <div className="head"><h2>{weekday(date)}, {day(date, { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
-        {saved && <span className="small" style={{ color: 'var(--green)' }}>{t('saved')}</span>}</div>
+        {saved && <span className="small" style={{ color: 'var(--green)' }}>{t('saved')}</span>}
+        {ro && <span className="small muted">{t('pl_read_only')}</span>}</div>
       <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
         <Field label={t('pl_kind')}><select className="input" disabled={ro} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
           {KINDS.map((k) => <option key={k} value={k}>{t(`pk_${k}` as never)}</option>)}</select></Field>
@@ -376,7 +377,7 @@ function MdTile({ fact }: { fact: Fact }) {
 function Measures({ fact }: { fact: Fact }) {
   const m = fact.day?.vs_match, d = fact.day?.vs_md;
   if (!m || !fact.day) return null;
-  const team = fact.day.team as Record<string, number>;
+  const team = (fact.day.team || {}) as Record<string, number>;   // a day with nothing measured (one player, no GPS) has no team row
   return (
     <div className="scroll"><table>
       <thead><tr><th>{t('pl_measure')}</th><th style={{ textAlign: 'right' }}>{t('pl_typical')}</th>

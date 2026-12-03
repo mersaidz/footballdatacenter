@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, HashRouter, Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { DEMO } from './demo';
 import './styles.css';
 import { api, auth, useApi } from './api';
@@ -86,6 +87,7 @@ export function ThemeSwitch() {
 }
 
 function Shell() {
+  const loc = useLocation();
   const clubs = useApi<Membership[]>('clubs/');
   const me = useApi<{ email: string; full_name: string; language: Lang }>('me/');
   const th = useApi<{ values: Record<string, number> }>(clubs.data?.length ? `clubs/${auth.club() || clubs.data[0].club_id}/load-settings/` : null, [clubs.data?.length]);
@@ -131,6 +133,7 @@ function Shell() {
       </nav>
       <main className="main">
         {DEMO && <div className="demo-bar">{t('demo_banner')} <Link to="/p/demo">{t('demo_player')}</Link></div>}
+        <ErrorBoundary key={loc.pathname}>
         <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/sessions" element={<Sessions />} />
@@ -146,6 +149,7 @@ function Shell() {
           <Route path="/settings" element={<Settings role={club.role} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </ErrorBoundary>
       </main>
     </div>
   );

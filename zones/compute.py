@@ -85,3 +85,42 @@ def zones(points, halves, g: dict, bl: tuple[float, float], attack_first: str, h
             for k in keys:
                 out[kind][k] += d
     return {'values': {kind: {k: round(v, 1) for k, v in vals.items()} for kind, vals in out.items()}, 'rows': rows, 'no_gps_rows': no_gps}
+
+
+def detect_pitch(latlons: list[tuple[float, float]], trim: float = 0.005) -> dict | None:
+    """
+    The pitch from where the players ran: the smallest rectangle (any rotation) holding the positions of both halves,
+    the extreme `trim` share at each side cut off as GPS noise. Returns the corners BL, BR (along the length) and TL,
+    or None when there is too little data. Accurate to a few metres: a draft for the staff to confirm.
+    """
+    import math
+    pts = [p for p in latlons if p[0] or p[1]]
+    if len(pts) < 2000:
+        return None
+    step = max(1, len(pts) // 6000)
+    pts = pts[::step]
+    lat0 = sum(p[0] for p in pts) / len(pts)
+    lon0 = sum(p[1] for p in pts) / len(pts)
+    kx = math.cos(math.radians(lat0)) * 111320.0
+    xy = [((lon - lon0) * kx, (lat - lat0) * 110574.0) for lat, lon in pts]
+    n = len(xy)
+    lo_i, hi_i = int(n * trim), int(n * (1 - trim)) - 1
+
+    def box(deg):
+        a = math.radians(deg)
+        c, s = math.cos(a), math.sin(a)
+        u = sorted(x * c + y * s for x, y in xy)
+        v = sorted(-x * s + y * c for x, y in xy)
+        return (u[hi_i] - u[lo_i]) * (v[hi_i] - v[lo_i]), (u[lo_i], u[hi_i], v[lo_i], v[hi_i])
+
+    best = min(range(0, 90), key=lambda d: box(d)[0])
+    fine = min((best + k / 10 for k in range(-10, 11)), key=lambda d: box(d)[0])
+    _area, (u0, u1, v0, v1) = box(fine)
+    a = math.radians(fine)
+    c, s = math.cos(a), math.sin(a)
+    to_ll = lambda u, v: (lat0 + (u * s + v * c) / 110574.0, lon0 + (u * c - v * s) / kx)   # noqa: E731
+    if u1 - u0 >= v1 - v0:                    # length along u
+        bl, br, tl = to_ll(u0, v0), to_ll(u1, v0), to_ll(u0, v1)
+    else:
+        bl, br, tl = to_ll(u0, v0), to_ll(u0, v1), to_ll(u1, v0)
+    return {'bl': bl, 'br': br, 'tl': tl, 'length': round(max(u1 - u0, v1 - v0), 1), 'width': round(min(u1 - u0, v1 - v0), 1)}

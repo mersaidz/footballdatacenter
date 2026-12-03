@@ -70,7 +70,7 @@ export function MatchZones({ sessionId }: { sessionId: number }) {
   const [who, setWho] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [venue, setVenue] = useState<number | ''>('');
+  const [venue, setVenue] = useState<number | '' | 'detect'>('');
   const [attack, setAttack] = useState<'auto' | 'br' | 'bl'>('auto');
   useEffect(() => {
     api<ZResult>(clubPath(`sessions/${sessionId}/zones/`)).then((r) => { setRes(r); setVenue(r.venue.id); setAttack(r.direction_source === 'manual' ? r.attack_first : 'auto'); })
@@ -80,7 +80,7 @@ export function MatchZones({ sessionId }: { sessionId: number }) {
     setBusy(true); setErr('');
     try {
       const r = await api<ZResult>(clubPath(`sessions/${sessionId}/zones/`), { method: 'POST', body: JSON.stringify({ venue: venue || null, attack }) });
-      setRes(r);
+      setRes(r); setVenue(r.venue.id); venues.reload();
     } catch (e) { setErr((e as ApiError).detail); } finally { setBusy(false); }
   };
   const r = res && res !== 'none' ? res : null;
@@ -90,9 +90,10 @@ export function MatchZones({ sessionId }: { sessionId: number }) {
     <section className="card">
       <div className="head"><h2>{t('zn_title')}</h2>
         <div className="row">
-          <select className="input" aria-label={t('zn_venue')} value={venue} onChange={(e) => setVenue(e.target.value ? Number(e.target.value) : '')}>
+          <select className="input" aria-label={t('zn_venue')} value={venue} onChange={(e) => setVenue(e.target.value === 'detect' ? 'detect' : e.target.value ? Number(e.target.value) : '')}>
             <option value="">{t('zn_home_venue')}</option>
             {(venues.data || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            <option value="detect">{t('zn_detect')}</option>
           </select>
           <select className="input" aria-label={t('zn_attack')} value={attack} onChange={(e) => setAttack(e.target.value as 'auto')}>
             <option value="auto">{t('zn_attack_auto')}</option><option value="br">{t('zn_attack_br')}</option><option value="bl">{t('zn_attack_bl')}</option>

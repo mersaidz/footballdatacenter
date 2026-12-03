@@ -4,7 +4,7 @@ Pitch zones.
   GET/POST          /clubs/{id}/venues/            venues (three pitch corners); write: S&C, analysts, club admin
   PUT/DELETE        /clubs/{id}/venues/{pk}/
   GET               /clubs/{id}/sessions/{sid}/zones/          the match in zones (404 = not counted yet)
-  POST              /clubs/{id}/sessions/{sid}/zones/          {venue, attack: auto|br|bl} → count now (reads 10 Hz from OpenField)
+  POST              /clubs/{id}/sessions/{sid}/zones/          {venue: id|'detect', attack: auto|br|bl} → count now (reads 10 Hz from OpenField)
   GET               /clubs/{id}/players/{pid}/zones/?from=&to= the player's zones over a period
   GET               /clubs/{id}/zones/export.xlsx?from=&to=    one row per player per match, like the template's Log
 """
@@ -100,11 +100,13 @@ class SessionZonesView(_View):
 
     def post(self, request, club_id=None, sid=None):
         s = self.session(sid)
-        venue = None
-        if request.data.get('venue'):
-            venue = get_object_or_404(Venue, club=self.club, pk=request.data['venue'])
+        venue, streams = None, None
         try:
-            mz = svc.compute_session(s, venue=venue, attack=request.data.get('attack'))
+            if request.data.get('venue') == 'detect':
+                venue, streams = svc.detect_venue(s)          # a draft pitch from where the players ran
+            elif request.data.get('venue'):
+                venue = get_object_or_404(Venue, club=self.club, pk=request.data['venue'])
+            mz = svc.compute_session(s, venue=venue, attack=request.data.get('attack'), streams=streams)
         except svc.ZonesError as e:
             raise ValidationError(str(e))
         return Response(svc.result(mz))

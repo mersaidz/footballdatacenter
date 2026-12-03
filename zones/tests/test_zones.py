@@ -116,3 +116,25 @@ def test_api_and_errors(make_member, club, match, monkeypatch):
     Venue.objects.all().update(is_home=False)
     MatchZones.objects.all().delete()
     assert 'Venues' in str(coach.post(u, {}, format='json').json())
+
+
+def test_pitch_found_from_the_players(match):
+    s, venue, players = match
+    import random
+    rnd = random.Random(1)
+    g = venue.geometry()
+
+    def fetch(activity, ath):
+        segs = [(0, 10, 30, 34, 0.5), (700, 710, 75, 34, 0.5)]
+        t = 20
+        while t < 590:                               # players cover the pitch in both halves
+            segs.append((t, t + 0.5, rnd.uniform(0, g['length']), rnd.uniform(0, g['width']), 3.0))
+            segs.append((t + 700, t + 700.5, rnd.uniform(0, g['length']), rnd.uniform(0, g['width']), 3.0))
+            t += 3
+        segs.append((300, 301, 5000, 34, 3.0))       # a GPS spike far away
+        return stream(venue, segs)
+    v, streams = svc.detect_venue(s, fetch=fetch)
+    gd = v.geometry()
+    assert abs(gd['length'] - g['length']) < 3 and abs(gd['width'] - g['width']) < 3 and abs(gd['angle'] - 90) < 1
+    mz = svc.compute_session(s, venue=v, streams=streams)
+    assert mz.venue == v and mz.attack_first in ('br', 'bl') and mz.direction_checked

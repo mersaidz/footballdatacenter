@@ -62,34 +62,58 @@ def _points(raw) -> list[tuple]:
     return pts
 
 
+def load_streams(session, activity: str, fetch) -> dict[int, list]:
+    """Every player's 10 Hz points of the activity: {player_id: [(t, v, lat, lon)]}."""
+    streams: dict[int, list] = {}
+    player_ids = set(PlayerLoad.objects.filter(training_session=session).values_list('player_id', flat=True))
+    for p in Player.objects.filter(pk__in=player_ids):
+        ath = _ext_id(session.club, p, ExternalIdentity.EntityType.PLAYER)
+        if ath:
+            pts = _points(fetch(activity, ath))
+            if pts:
+                streams[p.pk] = pts
+    return streams
+
+
+def _halves(session):
+    periods = list(ActivityPeriod.objects.filter(training_session=session, role__in=HALVES).order_by('start'))
+    if not periods:
+        raise ZonesError(_('This session has no periods marked as halves (Settings → Periods).'))
+    return [(p.start.timestamp(), p.end.timestamp()) for p in periods]
+
+
+def detect_venue(session: TrainingSession, *, fetch=None, streams=None) -> tuple[Venue, dict]:
+    """A draft venue from where the players ran in the halves (saved, not home); the streams come back for reuse."""
+    halves = _halves(session)
+    activity = _ext_id(session.club, session, ExternalIdentity.EntityType.TRAINING_SESSION)
+    if not activity:
+        raise ZonesError(_('This session is not linked to an OpenField activity.'))
+    streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(session.club))
+    found = C.detect_pitch([(lat, lon) for pts in streams.values() for t, v, lat, lon in pts if C.half_of(t, halves)])
+    if found is None:
+        raise ZonesError(_('Too little GPS data in the halves to find the pitch.'))
+    v = Venue.objects.create(club=session.club, name=_('Pitch from data: {name}').format(name=session.name)[:120], is_home=False,
+                             bl_lat=found['bl'][0], bl_lon=found['bl'][1], br_lat=found['br'][0], br_lon=found['br'][1],
+                             tl_lat=found['tl'][0], tl_lon=found['tl'][1])
+    return v, streams
+
+
 def compute_session(session: TrainingSession, *, venue: Venue | None = None, attack: str | None = None,
-                    fetch: Callable[[str, str], list] | None = None) -> MatchZones:
+                    fetch: Callable[[str, str], list] | None = None, streams: dict | None = None) -> MatchZones:
     club = session.club
     prev = MatchZones.objects.filter(training_session=session).select_related('venue').first()
     venue = venue or (prev and prev.venue) or Venue.objects.filter(club=club, is_home=True).first()
     if venue is None:
         raise ZonesError(_('Add the pitch corners of the venue in Settings → Venues first.'))
-    periods = list(ActivityPeriod.objects.filter(training_session=session, role__in=HALVES).order_by('start'))
-    if not periods:
-        raise ZonesError(_('This session has no periods marked as halves (Settings → Periods).'))
-    halves = [(p.start.timestamp(), p.end.timestamp()) for p in periods]
+    halves = _halves(session)
     activity = _ext_id(club, session, ExternalIdentity.EntityType.TRAINING_SESSION)
     if not activity:
         raise ZonesError(_('This session is not linked to an OpenField activity.'))
-    fetch = fetch or openfield_fetch(club)
     g = venue.geometry()
     bl = (venue.bl_lat, venue.bl_lon)
     gk = perf.goalkeepers(session.team)
     hsr, spr = thresholds(club)
-
-    streams: dict[int, list] = {}
-    player_ids = set(PlayerLoad.objects.filter(training_session=session).values_list('player_id', flat=True))
-    for p in Player.objects.filter(pk__in=player_ids):
-        ath = _ext_id(club, p, ExternalIdentity.EntityType.PLAYER)
-        if ath:
-            pts = _points(fetch(activity, ath))
-            if pts:
-                streams[p.pk] = pts
+    streams = streams if streams is not None else load_streams(session, activity, fetch or openfield_fetch(club))
 
     # Which way did we attack? The kick-off line-up, then the goalkeeper, then the staff.
     kick = defaultdict(list)

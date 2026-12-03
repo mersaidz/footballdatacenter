@@ -5,6 +5,7 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    zn_detect: "Определить поле по данным",
     zn_title: "Зоны поля",
     zn_pitch: "Поле: трети и фланги, атака слева направо",
     zn_venue: "Стадион",
@@ -43,7 +44,7 @@ const D = {
     zn_season: "Зоны поля за сезон",
     zn_matches: "матчей: {n}",
     zn_venues: "Стадионы (для зон поля)",
-    zn_venues_hint: "Три угла поля в десятичных градусах, например из меток Google Earth, по которым стадион размечен в OpenField. BL и BR — углы на одной бровке (у разных ворот), TL — угол напротив BL через поле. Проверьте: длина и ширина как у настоящего поля, угол около 90°.",
+    zn_venues_hint: "Три угла поля в десятичных градусах, например из меток Google Earth, по которым стадион размечен в OpenField. BL и BR — углы на одной бровке (у разных ворот), TL — угол напротив BL через поле. Проверьте: длина и ширина как у настоящего поля, угол около 90°. Не знаете стадион — на странице матча выберите «Определить поле по данным».",
     zn_add_venue: "Добавить стадион",
     zn_home: "домашний",
     zn_check_corners: "проверьте углы",
@@ -692,6 +693,7 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    zn_detect: "Find the pitch from the data",
     zn_title: "Pitch zones",
     zn_pitch: "Pitch: thirds and channels, attacking left to right",
     zn_venue: "Venue",

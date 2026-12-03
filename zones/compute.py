@@ -5,7 +5,7 @@ A point is (t epoch s, v m/s, lat, lon). Each 10 Hz sample stands for 0.1 s, so 
 template); a gap in the data therefore adds nothing instead of shifting the halves. Positions are projected on
 the pitch from three corners; zones are seen from the team's side, attacking left → right, the 2nd half turned
 round; left/right channels are from the attacking player's point of view. Points without a position (0, 0) count
-in the halves but in no zone ("no_gps").
+in the halves but in no zone ("no_gps"); so do points more than 3 m off the pitch ("off_pitch": the bench, warm-ups).
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ THIRDS = ('def', 'mid', 'att')
 CHANNELS = ('left', 'central', 'right')
 KICKOFF_S = 10          # the first seconds of a half: everyone in his own half
 CLEAR_M = 4             # the team's mean must sit this far from halfway to be read
+OFF_M = 3               # metres beyond a line still counted on the pitch (GPS error, a throw-in)
 
 
 def project(g: dict, bl_lat: float, bl_lon: float, lat: float, lon: float) -> tuple[float, float]:
@@ -78,6 +79,12 @@ def zones(points, halves, g: dict, bl: tuple[float, float], attack_first: str, h
             towards_br = (h % 2 == 1) == (attack_first == 'br')              # halves 1 and 3 one way, 2 and 4 the other
             xa = x if towards_br else L - x
             ya = (1 if towards_br else -1) * (1 if g['tl_left'] else -1) * (y - W / 2) + W / 2
+            if not (-OFF_M <= xa <= L + OFF_M and -OFF_M <= ya <= W + OFF_M):
+                keys.append('off_pitch')                  # the bench, a warm-up behind the touchline: in the half, in no zone
+                for kind in kinds:
+                    for k in keys:
+                        out[kind][k] += d
+                continue
             third = THIRDS[0 if xa < L / 3 else 1 if xa < 2 * L / 3 else 2]
             channel = 'left' if ya >= 2 * W / 3 else 'central' if ya >= W / 3 else 'right'
             keys += ['own' if xa < L / 2 else 'opp', third, channel, f'{channel}_{third}']

@@ -5,6 +5,7 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    zn_off_pitch: "За пределами поля (скамейка, разминка): {m} м — в зоны не попали",
     zn_detect: "Определить поле по данным",
     zn_title: "Зоны поля",
     zn_pitch: "Поле: трети и фланги, атака слева направо",
@@ -693,6 +694,7 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    zn_off_pitch: "Off the pitch (bench, warm-up): {m} m — not in any zone",
     zn_detect: "Find the pitch from the data",
     zn_title: "Pitch zones",
     zn_pitch: "Pitch: thirds and channels, attacking left to right",

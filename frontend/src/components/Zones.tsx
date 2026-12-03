@@ -7,7 +7,7 @@ import { Seg } from './ui';
 
 type Kind = 'dist' | 'hsr' | 'spr';
 type Vals = Record<Kind, Record<string, number>>;
-interface ZPlayer { player_id: number; name: string; n: number | null; values: Vals; no_gps_s: number }
+interface ZPlayer { player_id: number; name: string; n: number | null; values: Vals; no_gps_s: number; off_pitch_m: number }
 interface ZResult { venue: { id: number; name: string; length: number; width: number }; attack_first: 'br' | 'bl';
   direction_source: 'kickoff' | 'goalkeeper' | 'manual'; direction_checked: boolean; hsr_kmh: number; sprint_kmh: number;
   computed_at: string; team: Vals; players: ZPlayer[] }
@@ -117,6 +117,7 @@ export function MatchZones({ sessionId }: { sessionId: number }) {
             <span><span className="muted small">{t('zn_total')} </span><b className="num" style={{ fontSize: 24, fontWeight: 600 }}>{num(v[kind]?.total || 0)} {t('zn_m')}</b></span>
             <Splits v={v} kind={kind} />
             {p && p.no_gps_s > 0 && <span className="small muted">{t('zn_no_gps', { s: p.no_gps_s })}</span>}
+            {p && p.off_pitch_m > 0 && <span className="small muted">{t('zn_off_pitch', { m: num(p.off_pitch_m) })}</span>}
           </div>
         </div>
         <span className="small muted">

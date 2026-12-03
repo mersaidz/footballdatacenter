@@ -64,7 +64,8 @@ def fake_fetch(venue, second_half_kickoff_x=75, flip_y=False):
             segs += [(100, 110, 90, 60, 7.0),          # 1st half: sprinting deep in the BR end, on the TL side
                      (800, 810, 15, 60, 6.0),          # 2nd half: HSR near the BL goal (now our attacking end), TL side
                      (900, 905, None, None, 5.0),      # 5 s without a position
-                     (650, 660, 50, 30, 8.0)]          # half-time: not counted
+                     (650, 660, 50, 30, 8.0),          # half-time: not counted
+                     (300, 310, 50, -12, 2.0)]         # warming up 12 m behind the touchline: off the pitch
         return stream(venue, segs)
     return fetch
 
@@ -75,7 +76,7 @@ def test_zones_of_a_match(match):
     assert (mz.attack_first, mz.direction_source, mz.direction_checked) == ('br', 'kickoff', True)
     z = PlayerZones.objects.get(parent=mz, player=players[0])
     d, h, sp = z.values['dist'], z.values['hsr'], z.values['spr']
-    assert d['total'] == pytest.approx(5 + 5 + 70 + 60 + 25, abs=0.5)            # half-time run left out
+    assert d['total'] == pytest.approx(5 + 5 + 70 + 60 + 25 + 20, abs=0.5) and d['off_pitch'] == pytest.approx(20)            # half-time run left out
     assert sp['total'] == pytest.approx(70) and sp['att'] == pytest.approx(70) and sp['left'] == pytest.approx(70)
     assert h['total'] == pytest.approx(70 + 60) and h['half2'] == pytest.approx(60)
     assert h['att'] == pytest.approx(130)                       # both runs near the goal we attacked

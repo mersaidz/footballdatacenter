@@ -202,7 +202,7 @@ def result(mz: MatchZones) -> dict:
             'team': {k: {z: round(m) for z, m in v.items()} for k, v in team.items()},
             'players': sorted(({'player_id': r.player_id, 'name': r.player.display_name, 'n': r.player.shirt_number,
                                 'values': {k: {z: round(m) for z, m in v.items()} for k, v in r.values.items()},
-                                'no_gps_s': round(r.no_gps_rows * C.SAMPLE_S)} for r in rows), key=lambda x: -(x['values'].get('hsr', {}).get('total') or 0))}
+                                'no_gps_s': round(r.no_gps_rows * C.SAMPLE_S), 'off_pitch_m': round(r.values.get('dist', {}).get('off_pitch', 0))} for r in rows), key=lambda x: -(x['values'].get('hsr', {}).get('total') or 0))}
 
 
 def season(player, start, end) -> dict:

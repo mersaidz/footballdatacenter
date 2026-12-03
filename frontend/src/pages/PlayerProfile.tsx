@@ -12,6 +12,32 @@ import { AvailabilityActions, Episode, episodeNote } from '../components/Availab
 import { Injury, InjuryHistory } from '../components/Injury';
 
 interface Night { date: string; provider: string; hrv_ms: number | null; rhr: number | null; recovery_score: number | null; sleep_minutes: number | null; sleep_score: number | null }
+interface Heart { points: { date: string; md: string; match: boolean; ratio: number; hr_avg: number | null; hr_avg_pct: number | null }[];
+  baseline: { mean: number; sd: number; sessions: number } | null; flag: 'higher' | 'lower' | 'usual' | null; latest_vs_usual_pct?: number | null; min_sessions: number }
+
+/** Internal against external load: heart cost (HR Exertion) per unit of PlayerLoad, against the player's usual. */
+function HeartCard({ playerId }: { playerId: number }) {
+  const q = useApi<Heart>(clubPath(`players/${playerId}/heart/`), [playerId]);
+  const h = q.data;
+  if (!h) return null;
+  if (!h.points.length) return <section className="card muted"><h2>{t('hr_title')}</h2><span className="small">{t('hr_none')}</span></section>;
+  const vals = h.points.map((x) => x.ratio);
+  const b = h.baseline, last = h.points[h.points.length - 1];
+  const color = h.flag === 'higher' ? 'var(--amber)' : h.flag === 'lower' ? 'var(--green)' : undefined;
+  return (
+    <section className="card">
+      <div className="head"><h2>{t('hr_title')}</h2><span className="small muted">OpenField · Polar</span></div>
+      <div className="row" style={{ gap: 18, alignItems: 'baseline' }}>
+        <b className="num" style={{ fontSize: 28, color }}>{h.flag ? t(`hr_${h.flag}` as never, { p: Math.abs(h.latest_vs_usual_pct ?? 0) }) : t('hr_building', { n: h.min_sessions + 1 })}</b>
+        <span className="small muted">{day(last.date)}{last.md ? ` · ${last.md}` : ''}{last.hr_avg ? ` · ${t('hr_avg')} ${num(last.hr_avg, 0)}` : ''}{last.hr_avg_pct ? ` (${num(last.hr_avg_pct, 0)}%)` : ''}</span>
+      </div>
+      <LineChart series={[{ values: vals, color: 'var(--accent)' }]} labels={h.points.map((x) => day(x.date))} max={Math.max(...vals) * 1.2} height={140}
+        band={b ? [Math.max(0, b.mean - b.sd), b.mean + b.sd] : undefined} ariaLabel={t('hr_title')} />
+      <span className="small faint">{t('hr_hint')}</span>
+    </section>
+  );
+}
+
 function RecoveryCard({ r }: { r: Recovery }) {
   const vals = r.days.map((d) => d.hrv_ms);
   const max = Math.max(10, ...vals.filter((v): v is number => v != null)) * 1.15;
@@ -314,6 +340,7 @@ export default function PlayerProfile() {
             </>}
 
             {tab === 'load' && <>
+              <HeartCard playerId={p.id} />
               <section className="card">
                 <div className="head"><h2>{t('acwr_chart')}</h2><span className="row small muted">
                   <span><span className="dot" style={{ background: '#5fd0e0' }} /> {t('m_dist')} {num(last(h.acwr_distance), 2)}</span>

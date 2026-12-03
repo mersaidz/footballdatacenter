@@ -74,6 +74,8 @@ EXTRA_SLUGS = [
     'high_speed_distance', 'player_load_per_minute', 'ima_band2_accel_count', 'ima_band2_decel_count',
     'velocity_band4_total_distance', 'velocity_band5_total_distance', 'velocity_band6_total_distance',
     'velocity_band7_total_distance', 'velocity_band8_total_distance',
+    # Heart rate from the Polar / chest straps paired with the vests (0 when no strap was worn)
+    'mean_heart_rate', 'max_heart_rate', 'percentage_avg_heart_rate', 'percentage_max_heart_rate', 'heart_rate_exertion',
 ]
 CONTEXT_FIELDS = ['athlete_id', 'activity_id', 'date', 'start_time', 'end_time']
 

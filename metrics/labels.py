@@ -18,6 +18,15 @@ RU: dict[str, tuple[str, str]] = {
     'player_load': ('PlayerLoad', 'PL'),
     'total_acceleration_load': ('Нагрузка ускорений', 'Нагр. ускор.'),
     'explosive_efforts': ('Взрывные усилия', 'Взрывн.'),
+    # heart rate
+    'mean_heart_rate': ('Средний пульс', 'Пульс ср.'),
+    'max_heart_rate': ('Максимальный пульс', 'Пульс макс.'),
+    'percentage_avg_heart_rate': ('Средний пульс, % от макс.', 'Пульс ср. %'),
+    'percentage_max_heart_rate': ('Пиковый пульс, % от макс.', 'Пульс макс. %'),
+    'heart_rate_exertion': ('Пульсовая нагрузка (HR Exertion)', 'HR Exertion'),
+    'heart_rate_band6_total_duration': ('Время в пульсовой зоне 6', 'Пульс з6'),
+    'heart_rate_band7_total_duration': ('Время в пульсовой зоне 7', 'Пульс з7'),
+    'heart_rate_band8_total_duration': ('Время в пульсовой зоне 8', 'Пульс з8'),
     # mechanical / multidirectional
     'total_mechanical_work': ('Механическая работа', 'Мех. работа'),
     'mechanical_work_per_minute': ('Механическая работа в минуту', 'Мех./мин'),

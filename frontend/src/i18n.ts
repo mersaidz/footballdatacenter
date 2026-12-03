@@ -5,6 +5,14 @@ const KEY = 'fdc.lang';
 
 const D = {
   ru: {
+    hr_title: "Пульс к нагрузке",
+    hr_none: "Пульсометры на этих сессиях не надевали — данных о пульсе нет.",
+    hr_higher: "дороже обычного на {p}%",
+    hr_lower: "дешевле обычного на {p}%",
+    hr_usual: "как обычно",
+    hr_building: "копим данные ({n} сессий)",
+    hr_avg: "пульс ср.",
+    hr_hint: "Сколько пульсовой нагрузки (HR Exertion) стоит единица PlayerLoad. Та же работа «дороже» обычного — ранний признак утомления, болезни или жары; «дешевле» — растёт форма. Полоса — его обычный уровень.",
     dr_v_as_planned: "как в плане",
     dr_v_higher: "выше плана",
     dr_v_lower: "ниже плана",
@@ -635,6 +643,14 @@ const D = {
     installed: 'установлен', choose_metrics: 'Выберите до 12 метрик', role: 'Роль', club: 'Клуб', cancel: 'Отмена',
   },
   en: {
+    hr_title: "Heart rate to load",
+    hr_none: "No heart-rate straps were worn in these sessions — no heart-rate data.",
+    hr_higher: "{p}% costlier than usual",
+    hr_lower: "{p}% cheaper than usual",
+    hr_usual: "as usual",
+    hr_building: "collecting data ({n} sessions)",
+    hr_avg: "HR avg",
+    hr_hint: "How much heart-rate exertion each unit of PlayerLoad costs. The same work costing more than usual is an early sign of fatigue, illness or heat; costing less, of rising fitness. The band is his usual level.",
     dr_v_as_planned: "as planned",
     dr_v_higher: "above plan",
     dr_v_lower: "below plan",

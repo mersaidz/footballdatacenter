@@ -40,6 +40,7 @@ urlpatterns = [
     path('clubs/<int:club_id>/reports/week.<str:fmt>', views_app.WeeklyReportView.as_view(), name='weekly_report'),
     path('clubs/<int:club_id>/microcycle/', views_app.MicrocycleView.as_view(), name='microcycle'),
     path('clubs/<int:club_id>/players/<int:pk>/load-history/', views_app.PlayerHistoryView.as_view(), name='load_history'),
+    path('clubs/<int:club_id>/players/<int:pk>/heart/', views_app.PlayerHeartView.as_view(), name='player_heart'),
     path('clubs/<int:club_id>/plans/', planning.PlansView.as_view(), name='plans'),
     path('clubs/<int:club_id>/plans/parse/', planning.ParseView.as_view(), name='plans_parse'),
     path('clubs/<int:club_id>/plans/copy-week/', planning.CopyWeekView.as_view(), name='plans_copy_week'),

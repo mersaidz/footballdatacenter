@@ -370,3 +370,14 @@ class LoadSettingsView(ClubScopedMixin, generics.GenericAPIView):
         self.club.load_settings = {**cleaned, **({'md_targets': targets} if targets else {})}
         self.club.save(update_fields=['load_settings'])
         return Response(self._payload())
+
+
+class PlayerHeartView(_LoadView):
+    """GET /clubs/{id}/players/{pk}/heart/ — heart cost of each unit of PlayerLoad, against the player's usual."""
+
+    def get(self, request, club_id=None, pk=None):
+        from django.shortcuts import get_object_or_404
+
+        from clubs.models import Player
+        from football.services import heart
+        return Response(heart.ratio_series(get_object_or_404(Player, club=self.club, pk=pk)))

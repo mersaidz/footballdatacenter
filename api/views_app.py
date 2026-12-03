@@ -94,8 +94,14 @@ class SessionViewSet(ClubScopedMixin, viewsets.ViewSet):
     required_cap = Cap.VIEW_PHYSICAL_LOAD
 
     def list(self, request, club_id=None):
+        from zones.models import MatchZones
         p = request.query_params
-        return Response(perf.session_summaries(_team(self), _date(p.get('from')), _date(p.get('to')), p.get('type')))
+        rows = perf.session_summaries(_team(self), _date(p.get('from')), _date(p.get('to')), p.get('type'))
+        zones = {mz.training_session_id: (mz.direction_checked or mz.direction_source == 'manual') and not mz.venue.issues()
+                 for mz in MatchZones.objects.filter(training_session_id__in=[r['id'] for r in rows]).select_related('venue')}
+        for r in rows:                                    # pitch zones: counted, and whether direction or pitch need a look
+            r['zones'] = None if r['id'] not in zones else ('ok' if zones[r['id']] else 'check')
+        return Response(rows)
 
     def retrieve(self, request, club_id=None, pk=None):
         session = get_object_or_404(TrainingSession, club=self.club, pk=pk)

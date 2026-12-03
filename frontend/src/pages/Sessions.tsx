@@ -20,6 +20,20 @@ export function TypeBadge({ type, md }: { type: string; md?: string }) {
   );
 }
 
+/** A tiny pitch: zones are counted for this match; amber when the attacking direction needs a look. */
+function ZonesMark({ state }: { state: 'ok' | 'check' }) {
+  const label = state === 'ok' ? t('zn_list_ok') : t('zn_list_check');
+  const c = state === 'ok' ? 'var(--muted)' : 'var(--amber)';
+  return (
+    <span title={label} aria-label={label} role="img" style={{ display: 'inline-flex' }}>
+      <svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke={c} strokeWidth="1.2">
+        <rect x="0.6" y="0.6" width="18.8" height="12.8" rx="1.5" /><line x1="10" y1="0.6" x2="10" y2="13.4" /><circle cx="10" cy="7" r="2.2" />
+        {state === 'check' && <circle cx="17" cy="3" r="2.4" fill={c} stroke="none" />}
+      </svg>
+    </span>
+  );
+}
+
 export default function Sessions() {
   const [type, setType] = useState<'all' | 'match' | 'training'>('all');
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
@@ -68,7 +82,7 @@ export default function Sessions() {
                       <tr key={s.id} className="click" tabIndex={0} onClick={() => nav(`/sessions/${s.id}`)} onKeyDown={(e) => e.key === 'Enter' && nav(`/sessions/${s.id}`)}>
                         <td><span className="muted" style={{ display: 'inline-block', width: 28 }}>{weekday(s.date)}</span> {day(s.date)}</td>
                         <td style={{ fontWeight: 500 }}>{s.name || '—'}</td>
-                        <td><TypeBadge type={s.type} md={s.md} /></td>
+                        <td><span className="row" style={{ gap: 8 }}><TypeBadge type={s.type} md={s.md} />{s.zones && <ZonesMark state={s.zones} />}</span></td>
                         <td className="right">{s.players}</td>
                         <td className="right">{s.duration != null ? `${s.duration}′` : '—'}</td>
                         <td className="right">{num(s.distance)} <span className="faint small">m</span></td>

@@ -119,7 +119,7 @@ def detect_venue(session: TrainingSession, *, fetch=None, streams=None, progress
         raise ZonesError(_('Too little GPS data in the halves to find the pitch.'))
     corners = dict(bl_lat=found['bl'][0], bl_lon=found['bl'][1], br_lat=found['br'][0], br_lon=found['br'][1],
                    tl_lat=found['tl'][0], tl_lon=found['tl'][1])
-    name = _('Pitch from data: {name}').format(name=session.name)[:120]
+    name = f'GPS · {session.name}'[:120]            # the same in every language, so reruns find it
     same = list(Venue.objects.filter(club=session.club, name=name).order_by('pk'))
     v = same[0] if same else Venue(club=session.club, name=name, is_home=False)
     for k, val in corners.items():
@@ -196,7 +196,8 @@ def result(mz: MatchZones) -> dict:
             for z, m in vals.items():
                 team[kind][z] += m
     g = mz.venue.geometry()
-    return {'venue': {'id': mz.venue_id, 'name': mz.venue.name, 'length': round(g['length'], 1), 'width': round(g['width'], 1)},
+    return {'venue': {'id': mz.venue_id, 'name': mz.venue.name, 'length': round(g['length'], 1), 'width': round(g['width'], 1),
+                      'issues': mz.venue.issues()},
             'attack_first': mz.attack_first, 'direction_source': mz.direction_source, 'direction_checked': mz.direction_checked,
             'hsr_kmh': mz.hsr_kmh, 'sprint_kmh': mz.sprint_kmh, 'computed_at': mz.computed_at.isoformat(),
             'team': {k: {z: round(m) for z, m in v.items()} for k, v in team.items()},

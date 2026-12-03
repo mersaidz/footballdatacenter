@@ -112,7 +112,7 @@ export interface SquadStatus {
 }
 export interface SessionSummary {
   id: number; date: string; start: string; name: string; md: string; type: string; players: number;
-  duration: number | null; distance: number | null; hsr: number | null; sprint: number | null;
+  duration: number | null; distance: number | null; hsr: number | null; sprint: number | null; zones?: 'ok' | 'check' | null;
 }
 export interface MetricCol { key: string; label: string; short_label: string; unit: string; category: string; aggregation: string }
 export interface MetricSetMeta { id: number | null; name: string; display: string; metrics: MetricCol[]; keepers_only?: boolean }

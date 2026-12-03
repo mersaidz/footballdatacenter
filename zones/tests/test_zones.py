@@ -111,6 +111,9 @@ def test_api_and_errors(make_member, club, match, monkeypatch):
     assert sc.get(f'/api/clubs/{club.pk}/players/{players[0].pk}/zones/?from=2026-01-01&to=2026-12-31').json()['matches'] == 1
     x = sc.get(f'/api/clubs/{club.pk}/zones/export.xlsx?from=2026-08-01&to=2026-08-31')
     assert x.status_code == 200 and len(x.content) > 1000
+    assert r.json()['venue']['issues'] == []
+    listed = {x['id']: x['zones'] for x in sc.get(f'/api/clubs/{club.pk}/sessions/').json()}
+    assert listed[s.pk] in ('ok', 'check')                 # the sessions list marks the counted match
     v = sc.get(f'/api/clubs/{club.pk}/venues/').json()[0]
     assert v['geometry']['issues'] == []
     assert coach.post(f'/api/clubs/{club.pk}/venues/', {**CORNERS, 'name': 'X'}, format='json').status_code == 403
@@ -166,7 +169,7 @@ def test_bench_does_not_widen_the_pitch(match):
 def test_rerun_with_old_duplicates(match):
     s, venue, players = match
     for _ in range(2):
-        Venue.objects.create(club=s.club, name=f'Pitch from data: {s.name}', **CORNERS)
+        Venue.objects.create(club=s.club, name=f'GPS · {s.name}', **CORNERS)
     v, _ = svc.detect_venue(s, fetch=fake_fetch(venue), streams={p.pk: svc._points(stream(venue, [(t, t + 1, 50 + (t % 40), 10 + (t % 50), 3.0)
                                                                                          for t in range(0, 600, 2)])) for p in players})
-    assert Venue.objects.filter(name=f'Pitch from data: {s.name}').count() == 1
+    assert Venue.objects.filter(name=f'GPS · {s.name}').count() == 1
